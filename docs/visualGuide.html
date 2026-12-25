@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart File Manager visual guide</title>
+<meta name="claude:search" content="An interactive, step-by-step animated guide to a Python file manager built for a data structures course. Pick a topic from the list, then step through or play the animation of hash maps, stacks, linked lists, AVL trees, heaps and an LRU cache working inside search, duplicate finding and recent files. Light blueprint look with captions in plain language. Also called a visual explainer or algorithm visualiser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout idea: topic list on the left, one animated stage with captions on the right */
+  --bg: #f1f4f7;
+  --surface: #ffffff;
+  --ink: #14202e;
+  --muted: #526173;
+  --line: #ccd5df;
+  --accent: #1565a8;
+  --accent-soft: #dcebf8;
+  --hot-f: #fff0c2;
+  --hot-s: #b97f00;
+  --ok-f: #d8f1e4;
+  --ok-s: #168a55;
+  --bad-f: #fbe0de;
+  --bad-s: #c4302b;
+  --row: #f7f9fb;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e151d; --surface: #16202b; --ink: #e7edf3; --muted: #9fb0c0; --line: #2c3b4b;
+    --accent: #5aa9e6; --accent-soft: #1c3550; --hot-f: #4a3a08; --hot-s: #e0a82e;
+    --ok-f: #123d2b; --ok-s: #3cc287; --bad-f: #4a1c1a; --bad-s: #ef6f68; --row: #1a2632;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e151d; --surface: #16202b; --ink: #e7edf3; --muted: #9fb0c0; --line: #2c3b4b;
+  --accent: #5aa9e6; --accent-soft: #1c3550; --hot-f: #4a3a08; --hot-s: #e0a82e;
+  --ok-f: #123d2b; --ok-s: #3cc287; --bad-f: #4a1c1a; --bad-s: #ef6f68; --row: #1a2632;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+body { line-height: 1.5; }
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+code { background: var(--accent-soft); padding: 1px 6px; border-radius: 5px; }
+
+.top { padding: 28px 20px 8px; max-width: 1240px; margin: 0 auto; }
+.top h1 { margin: 0 0 6px; font-size: clamp(1.5rem, 3.4vw, 2.1rem); line-height: 1.15; text-wrap: balance; }
+.top p { margin: 0; color: var(--muted); max-width: 70ch; }
+
+.layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; padding: 16px 20px 48px; max-width: 1240px; margin: 0 auto; }
+nav { align-self: start; position: sticky; top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+nav h3 { margin: 12px 8px 4px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+nav h3:first-child { margin-top: 4px; }
+nav button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 0.93rem; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+nav button:hover { background: var(--accent-soft); }
+nav button[aria-current="true"] { background: var(--accent); color: #fff; }
+nav button:focus-visible, .controls button:focus-visible, .controls select:focus-visible, .controls input:focus-visible { outline: 3px solid var(--hot-s); outline-offset: 2px; }
+
+main { min-width: 0; display: grid; gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
+.head { display: grid; gap: 4px; margin-bottom: 12px; }
+.tag { justify-self: start; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+.head h2 { margin: 0; font-size: clamp(1.25rem, 2.6vw, 1.6rem); line-height: 1.2; text-wrap: balance; }
+.head p { margin: 0; color: var(--muted); max-width: 75ch; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 14px; border-radius: 4px; border: 2px solid var(--line); display: inline-block; }
+.legend .l-n i { background: var(--surface); }
+.legend .l-a i { background: var(--accent-soft); border-color: var(--accent); }
+.legend .l-h i { background: var(--hot-f); border-color: var(--hot-s); }
+.legend .l-o i { background: var(--ok-f); border-color: var(--ok-s); }
+.legend .l-b i { background: var(--bad-f); border-color: var(--bad-s); }
+
+.stage { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--row); }
+.stage svg { display: block; width: 100%; min-width: 600px; height: auto; }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 8px; }
+.controls button { font: inherit; font-weight: 600; font-size: 0.92rem; padding: 8px 14px; min-height: 40px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.controls button:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+.controls button.primary { background: var(--accent); border-color: var(--accent); color: #fff; min-width: 84px; }
+.controls button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.1); }
+.controls button:disabled { opacity: 0.45; cursor: default; }
+.controls label { font-size: 0.85rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.controls select { font: inherit; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); min-height: 40px; }
+.controls input[type="range"] { flex: 1 1 160px; min-width: 120px; accent-color: var(--accent); }
+.stepno { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 90px; }
+
+.caption { border-left: 5px solid var(--accent); background: var(--accent-soft); border-radius: 8px; padding: 12px 16px; font-size: 1.02rem; min-height: 4.6em; }
+.caption p { margin: 0; }
+.caption p + p { margin-top: 6px; }
+.caption .why { color: var(--muted); font-size: 0.93rem; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.facts h3 { margin: 0 0 8px; font-size: 0.8rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.facts ul { margin: 0; padding-left: 18px; }
+.facts li { margin: 0 0 6px; }
+.facts .qa b { display: block; }
+.facts .qa { margin: 0 0 10px; }
+
+/* SVG items */
+.it { transition: opacity 0.3s ease; }
+.box rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.6; transition: fill 0.3s, stroke 0.3s; }
+.box text { text-anchor: middle; fill: var(--ink); }
+.box .t1 { font-weight: 600; }
+.box .t2 { fill: var(--muted); }
+.box.mono .t1 { font-family: var(--mono); font-weight: 500; }
+.box.a rect { fill: var(--accent-soft); stroke: var(--accent); }
+.box.hot rect { fill: var(--hot-f); stroke: var(--hot-s); stroke-width: 2.6; }
+.box.ok rect { fill: var(--ok-f); stroke: var(--ok-s); stroke-width: 2.2; }
+.box.bad rect { fill: var(--bad-f); stroke: var(--bad-s); stroke-width: 2.2; }
+.box.row rect { fill: var(--surface); stroke: var(--line); }
+.box.row.a rect { fill: var(--accent-soft); stroke: var(--accent); }
+.box.row.hot rect { fill: var(--hot-f); stroke: var(--hot-s); stroke-width: 2.4; }
+.box.row.ok rect { fill: var(--ok-f); stroke: var(--ok-s); }
+.box.frame rect { fill: none; stroke: var(--muted); stroke-dasharray: 7 6; stroke-width: 1.4; }
+.box.ghost rect { fill: none; stroke: var(--muted); stroke-dasharray: 5 5; stroke-width: 1.4; }
+.box.dim rect, .box.dim text { opacity: 0.38; }
+
+line.l, path.l { stroke: var(--muted); stroke-width: 2; fill: none; transition: stroke 0.3s; }
+.l.a { stroke: var(--accent); }
+.l.hot { stroke: var(--hot-s); stroke-width: 3.2; }
+.l.ok { stroke: var(--ok-s); stroke-width: 3; }
+.l.bad { stroke: var(--bad-s); stroke-width: 3; }
+.l.dim { opacity: 0.28; }
+.l.arr { marker-end: url(#m-n); }
+.l.arr.a { marker-end: url(#m-a); }
+.l.arr.hot { marker-end: url(#m-hot); }
+.l.arr.ok { marker-end: url(#m-ok); }
+.l.arr.bad { marker-end: url(#m-bad); }
+.mk-n { fill: var(--muted); } .mk-a { fill: var(--accent); } .mk-hot { fill: var(--hot-s); } .mk-ok { fill: var(--ok-s); } .mk-bad { fill: var(--bad-s); }
+
+text.tx { fill: var(--ink); font-size: 14px; font-family: var(--sans); }
+text.tx.h { font-weight: 700; font-size: 15px; }
+text.tx.mut { fill: var(--muted); font-size: 13px; }
+text.tx.calc { font-family: var(--mono); font-size: 13.5px; fill: var(--accent); font-weight: 500; }
+text.tx.ok { fill: var(--ok-s); font-weight: 600; }
+text.tx.bad { fill: var(--bad-s); font-weight: 600; }
+text.tx.hot { fill: var(--hot-s); font-weight: 600; }
+text.tx.dim { opacity: 0.4; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  nav { position: static; display: flex; gap: 4px; overflow-x: auto; padding: 8px; }
+  nav h3 { display: none; }
+  nav button { width: auto; white-space: nowrap; flex: 0 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .it, .box rect, .l { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Smart File Manager: how it works</h1>
+  <p>Pick a topic on the left. Press Play, or step through one move at a time with the arrow keys. Every animation runs the same idea as the real Python code, so you can follow what each function does to the data.</p>
+</header>
+
+<div class="layout">
+  <nav id="nav" aria-label="Topics"></nav>
+
+  <main>
+    <section class="card" aria-labelledby="title">
+      <div class="head">
+        <span class="tag" id="tag"></span>
+        <h2 id="title"></h2>
+        <p id="question"></p>
+      </div>
+      <div class="legend" aria-label="Colour key">
+        <span class="l-n"><i></i>normal</span>
+        <span class="l-a"><i></i>stored data</span>
+        <span class="l-h"><i></i>being looked at now</span>
+        <span class="l-o"><i></i>found / correct</span>
+        <span class="l-b"><i></i>removed / problem</span>
+      </div>
+      <div class="stage" id="stage">
+        <svg id="svg" viewBox="0 0 920 440" role="img" aria-label="Animated diagram">
+          <defs>
+            <marker id="m-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-n" d="M0 0 L10 5 L0 10 z"/></marker>
+            <marker id="m-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-a" d="M0 0 L10 5 L0 10 z"/></marker>
+            <marker id="m-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-hot" d="M0 0 L10 5 L0 10 z"/></marker>
+            <marker id="m-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-ok" d="M0 0 L10 5 L0 10 z"/></marker>
+            <marker id="m-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-bad" d="M0 0 L10 5 L0 10 z"/></marker>
+          </defs>
+          <g id="g0"></g><g id="g1"></g><g id="g2"></g>
+        </svg>
+      </div>
+      <div class="controls">
+        <button id="bPrev" type="button">Previous</button>
+        <button id="bPlay" type="button" class="primary">Play</button>
+        <button id="bNext" type="button">Next</button>
+        <button id="bRestart" type="button">Restart</button>
+        <input id="slider" type="range" min="0" max="0" value="0" aria-label="Step">
+        <span class="stepno" id="stepno" aria-live="off"></span>
+        <label for="speed">Speed
+          <select id="speed">
+            <option value="4200">Slow</option>
+            <option value="2800" selected>Normal</option>
+            <option value="1500">Fast</option>
+          </select>
+        </label>
+      </div>
+      <div class="caption" id="caption" aria-live="polite"></div>
+    </section>
+
+    <section class="facts" aria-label="Remember this">
+      <div class="card"><h3>How fast</h3><ul id="fSpeed"></ul></div>
+      <div class="card"><h3>Where it is in the code</h3><ul id="fCode"></ul></div>
+      <div class="card"><h3>Likely viva questions</h3><div id="fViva"></div></div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+     1. Animation engine
+     Items are described as plain objects. Each frame is a list of items.
+     Items with the same id slide from their old place to their new place.
+     ============================================================ */
+  var NS = 'http://www.w3.org/2000/svg';
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var svg = document.getElementById('svg');
+  var layers = [document.getElementById('g0'), document.getElementById('g1'), document.getElementById('g2')];
+  var els = new Map();
+  var raf = 0;
+  var NUM = { box: ['x', 'y', 'w', 'h'], line: ['x1', 'y1', 'x2', 'y2'], text: ['x', 'y'], path: [] };
+
+  function dur() { return reduce.matches ? 0 : 560; }
+  function mk(tag, cls) {
+    var e = document.createElementNS(NS, tag);
+    if (cls) e.setAttribute('class', cls);
+    return e;
+  }
+
+  function createEl(it) {
+    var node;
+    if (it.k === 'box') { node = mk('g'); node.appendChild(mk('rect')); }
+    else if (it.k === 'line') node = mk('line');
+    else if (it.k === 'text') node = mk('text');
+    else node = mk('path');
+    node.style.opacity = 0;
+    layers[it.z || 0].appendChild(node);
+    return { node: node, k: it.k, cur: null, from: null, tgt: null, active: false, it: it, lines: [], sig: null, rm: null, t0: 0 };
+  }
+
+  function setBoxText(e, it) {
+    var sig = it.t + '\u0001' + it.s + '\u0001' + (it.fs || 0);
+    if (e.sig === sig) return;
+    e.sig = sig;
+    e.lines.forEach(function (l) { l.el.remove(); });
+    e.lines = [];
+    var fs = it.fs || 15;
+    (it.t ? it.t.split('|') : []).forEach(function (s) {
+      var el = mk('text', 't1'); el.textContent = s; el.style.fontSize = fs + 'px';
+      e.node.appendChild(el); e.lines.push({ el: el, lh: fs * 1.28 });
+    });
+    (it.s ? it.s.split('|') : []).forEach(function (s) {
+      var el = mk('text', 't2'); el.textContent = s; el.style.fontSize = (fs - 3) + 'px';
+      e.node.appendChild(el); e.lines.push({ el: el, lh: (fs - 3) * 1.35 });
+    });
+  }
+
+  function applyEl(e, cur, it) {
+    if (e.k === 'box') {
+      e.node.setAttribute('transform', 'translate(' + cur.x + ',' + cur.y + ')');
+      var r = e.node.firstChild;
+      r.setAttribute('width', cur.w); r.setAttribute('height', cur.h); r.setAttribute('rx', it.rx || 9);
+      var total = 0; e.lines.forEach(function (l) { total += l.lh; });
+      var y = cur.h / 2 - total / 2;
+      e.lines.forEach(function (l) {
+        y += l.lh;
+        l.el.setAttribute('x', cur.w / 2);
+        l.el.setAttribute('y', y - l.lh * 0.24);
+      });
+    } else if (e.k === 'line') {
+      e.node.setAttribute('x1', cur.x1); e.node.setAttribute('y1', cur.y1);
+      e.node.setAttribute('x2', cur.x2); e.node.setAttribute('y2', cur.y2);
+    } else if (e.k === 'text') {
+      e.node.setAttribute('x', cur.x); e.node.setAttribute('y', cur.y);
+    }
+  }
+
+  function styleEl(e, it) {
+    var cls;
+    if (it.k === 'box') cls = 'it box ' + (it.c || 'n') + (it.m ? ' mono' : '');
+    else if (it.k === 'text') cls = 'it tx ' + (it.c || '');
+    else cls = 'it l ' + (it.c || '') + (it.arrow ? ' arr' : '');
+    e.node.setAttribute('class', cls);
+    if (it.k === 'box') setBoxText(e, it);
+    if (it.k === 'text') { e.node.textContent = it.t; e.node.setAttribute('text-anchor', it.a || 'start'); }
+    if (it.k === 'path') e.node.setAttribute('d', it.d);
+    e.it = it;
+  }
+
+  function setTarget(e, it, instant) {
+    var keys = NUM[it.k], tgt = {};
+    keys.forEach(function (k) { tgt[k] = it[k]; });
+    if (!e.cur || instant || dur() === 0) {
+      e.cur = tgt; e.active = false; applyEl(e, e.cur, it);
+    } else {
+      e.from = Object.assign({}, e.cur); e.tgt = tgt; e.t0 = performance.now(); e.active = true; kick();
+    }
+  }
+
+  function loop(now) {
+    var any = false;
+    els.forEach(function (e) {
+      if (!e.active) return;
+      var p = Math.min(1, (now - e.t0) / dur());
+      var k = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      for (var key in e.tgt) e.cur[key] = e.from[key] + (e.tgt[key] - e.from[key]) * k;
+      applyEl(e, e.cur, e.it);
+      if (p >= 1) e.active = false; else any = true;
+    });
+    raf = any ? requestAnimationFrame(loop) : 0;
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(loop); }
+
+  function render(items, instant) {
+    var seen = new Set();
+    items.filter(Boolean).forEach(function (it) {
+      seen.add(it.id);
+      var e = els.get(it.id);
+      if (e && e.k !== it.k) { e.node.remove(); els.delete(it.id); e = null; }
+      if (!e) {
+        e = createEl(it); els.set(it.id, e);
+        styleEl(e, it); setTarget(e, it, true);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { e.node.style.opacity = 1; }); });
+      } else {
+        if (e.rm) { clearTimeout(e.rm); e.rm = null; }
+        styleEl(e, it); setTarget(e, it, instant);
+        e.node.style.opacity = 1;
+      }
+    });
+    els.forEach(function (e, id) {
+      if (seen.has(id) || e.rm) return;
+      e.node.style.opacity = 0;
+      e.rm = setTimeout(function () { e.node.remove(); els.delete(id); }, reduce.matches ? 0 : 340);
+    });
+  }
+
+  function clearStage() {
+    els.forEach(function (e) { if (e.rm) clearTimeout(e.rm); e.node.remove(); });
+    els.clear();
+  }
+
+  /* item builders */
+  function B(id, x, y, w, h, t, c, s, o) { return Object.assign({ id: id, k: 'box', x: x, y: y, w: w, h: h, t: t || '', s: s || '', c: c || 'n', z: 1 }, o || {}); }
+  function L(id, x1, y1, x2, y2, c, arrow) { return { id: id, k: 'line', x1: x1, y1: y1, x2: x2, y2: y2, c: c || '', arrow: arrow !== false, z: 0 }; }
+  function T(id, x, y, t, c, a) { return { id: id, k: 'text', x: x, y: y, t: t, c: c || '', a: a || 'start', z: 2 }; }
+  function P(id, d, c, arrow) { return { id: id, k: 'path', d: d, c: c || '', arrow: arrow !== false, z: 0 }; }
+  function F(text, items, why) { return { text: text, items: items.filter(Boolean), why: why || '' }; }
+  var MONO = { m: 1 };
+
+  /* ============================================================
+     2. Small helpers shared by the scenes
+     ============================================================ */
+  // AVL helpers (same rules as core/avlTree.py)
+  function H(n) { return n ? n.h : 0; }
+  function upd(n) { n.h = 1 + Math.max(H(n.left), H(n.right)); }
+  function BF(n) { return H(n.left) - H(n.right); }
+  function rotR(y) { var x = y.left; y.left = x.right; x.right = y; upd(y); upd(x); return x; }
+  function rotL(x) { var y = x.right; x.right = y.left; y.left = x; upd(x); upd(y); return y; }
+  function insPlain(n, key) {
+    if (!n) return { key: key, h: 1, left: null, right: null };
+    if (key < n.key) n.left = insPlain(n.left, key); else n.right = insPlain(n.right, key);
+    upd(n); return n;
+  }
+  function fixT(n, log) {
+    if (!n) return n;
+    n.left = fixT(n.left, log); n.right = fixT(n.right, log); upd(n);
+    var b = BF(n);
+    if (b > 1) {
+      if (BF(n.left) < 0) { log.push({ at: n.key, type: 'LR', child: n.left.key }); n.left = rotL(n.left); }
+      else log.push({ at: n.key, type: 'LL' });
+      return rotR(n);
+    }
+    if (b < -1) {
+      if (BF(n.right) > 0) { log.push({ at: n.key, type: 'RL', child: n.right.key }); n.right = rotR(n.right); }
+      else log.push({ at: n.key, type: 'RR' });
+      return rotL(n);
+    }
+    return n;
+  }
+  function findBad(n) {
+    if (!n) return null;
+    var l = findBad(n.left); if (l) return l;
+    var r = findBad(n.right); if (r) return r;
+    return Math.abs(BF(n)) > 1 ? { key: n.key, bf: BF(n) } : null;
+  }
+  function treeHeight(n) { return H(n); }
+  function layoutTree(root, x0, x1, y0, dy) {
+    var list = [], idx = 0;
+    (function walk(m, d, p) {
+      if (!m) return;
+      walk(m.left, d + 1, m);
+      list.push({ key: m.key, d: d, p: p ? p.key : null, i: idx++, bf: BF(m) });
+      walk(m.right, d + 1, m);
+    })(root, 0, null);
+    var map = {};
+    list.forEach(function (o) { map[o.key] = { x: x0 + (o.i + 0.5) * (x1 - x0) / idx, y: y0 + o.d * dy, p: o.p, bf: o.bf }; });
+    return map;
+  }
+  function treeItems(pre, lay, stat, bw, bh, showBf, fs) {
+    var out = [];
+    Object.keys(lay).forEach(function (k) {
+      var n = lay[k];
+      out.push(B(pre + k, n.x - bw / 2, n.y - bh / 2, bw, bh, k, (stat && stat[k]) || 'n', '', { m: 1, fs: fs || 15 }));
+      if (n.p) { var p = lay[n.p]; out.push(L(pre + 'e:' + k, p.x, p.y + bh / 2, n.x, n.y - bh / 2, '', false)); }
+      if (showBf) {
+        var b = n.bf, txt = 'bf ' + (b > 0 ? '+' + b : b);
+        out.push(T(pre + 'bf:' + k, n.x, n.y + bh / 2 + 15, txt, Math.abs(b) > 1 ? 'bad' : 'mut', 'middle'));
+      }
+    });
+    return out;
+  }
+
+  /* ============================================================
+     3. Scenes
+     ============================================================ */
+  var scenes = [];
+
+  /* ---------- Overview ---------- */
+  scenes.push({
+    id: 'overview', tag: 'Start here', title: 'The big picture', h: 440,
+    question: 'What happens between choosing a folder and cleaning it up, and which structure answers which question?',
+    speed: [['Scan', 'O(n) for n files and folders'], ['Name search', 'O(log n + k) with the AVL tree'], ['File type search', 'O(1) with the hash map'], ['Recent files', 'O(1) with the LRU cache']],
+    code: ['services/appState.py holds everything the features share', 'services/fileSystem.py is the only file that reads the disk', 'features/ has one file per feature'],
+    viva: [['Why so many different structures?', 'Each question needs a different shape of data. A tree for folders, an ordered tree for names, a hash map for exact labels, a list plus a map for recent files.']],
+    frames: function () {
+      function base(hot, lines, extra) {
+        hot = hot || {};
+        var c = function (id) { return hot[id] || 'n'; };
+        var it = [
+          B('ov:disk', 30, 150, 130, 76, 'Disk', c('ov:disk'), 'a real folder|and its files'),
+          B('ov:scan', 200, 150, 150, 76, 'scanFolder', c('ov:scan'), 'reads with os|(services)'),
+          B('ov:app', 385, 12, 525, 318, '', 'frame'),
+          T('ov:appT', 402, 38, 'AppState: what every feature shares', 'h'),
+          B('ov:tree', 405, 56, 225, 106, 'tree', c('ov:tree'), 'one TreeNode per|file and folder|folder sizes'),
+          B('ov:ni', 665, 56, 225, 106, 'nameIndex', c('ov:ni'), 'AVL tree|lowercase file names'),
+          B('ov:ext', 405, 182, 225, 106, 'extMap', c('ov:ext'), 'hash map|".pdf" to its files'),
+          B('ov:rec', 665, 182, 225, 106, 'recent', c('ov:rec'), 'LRU cache|newest file first'),
+          B('ov:f3', 385, 350, 525, 64, 'Feature 3: biggest files and duplicates', c('ov:f3'), 'min-heap and hash map, reading the tree'),
+          B('ov:del', 30, 300, 330, 88, 'Feature 5 (Uswa): delete, rename, move', c('ov:del'), 'then calls onRemoved, onRenamed, onMoved')
+        ];
+        (lines || []).forEach(function (l) { it.push(l); });
+        return it.concat(extra || []);
+      }
+      var fr = [];
+      fr.push(F('<p>Everything starts with a <b>real folder on the disk</b>. The user picks one, for example their Downloads.</p>', base({ 'ov:disk': 'hot' })));
+      fr.push(F('<p><code>scanFolder</code> reads the folder with <code>os.scandir</code> and builds our own <b>tree</b>: one node for every file and folder. Folder sizes are added up (children first).</p><p class="why">This is the only place that touches the disk to read the structure. After this, everything works on our own data.</p>',
+        base({ 'ov:scan': 'hot', 'ov:tree': 'hot' }, [L('ov:l1', 160, 188, 198, 188, 'hot'), L('ov:l2', 350, 172, 403, 112, 'hot')])));
+      fr.push(F('<p><code>buildIndexes</code> walks the tree once. Every name goes into an <b>AVL tree</b> (lowercase). Every file goes into a <b>hash map</b> under its extension.</p><p class="why">These two indexes are what make searching fast.</p>',
+        base({ 'ov:tree': 'a', 'ov:ni': 'hot', 'ov:ext': 'hot' }, [L('ov:l3', 630, 109, 663, 109, 'hot'), L('ov:l4', 517, 162, 517, 180, 'hot')])));
+      fr.push(F('<p><b>Feature 2, typing in the search box.</b> The user types <code>rep</code>. The AVL tree finds the block of names that start with <code>rep</code> without reading the others.</p>', base({ 'ov:ni': 'hot' })));
+      fr.push(F('<p><b>Feature 2, the type filter.</b> The user picks <code>.pdf</code>. The hash map goes straight to the list of PDFs.</p>', base({ 'ov:ext': 'hot' })));
+      fr.push(F('<p><b>Feature 3.</b> The biggest files come from a <b>min-heap</b>. Duplicates come from grouping files by size in a <b>hash map</b>, then comparing fingerprints. It only reads the tree.</p>',
+        base({ 'ov:f3': 'hot', 'ov:tree': 'a' }, [L('ov:l5', 647, 350, 647, 332, 'hot')])));
+      fr.push(F('<p><b>Feature 4.</b> Each time a file is opened, it goes to the front of the <b>LRU cache</b>. When the panel is full, the oldest entry drops off.</p>', base({ 'ov:rec': 'hot' })));
+      fr.push(F('<p><b>The rule that keeps it correct.</b> Feature 5 (Uswa) deletes, renames or moves a file. Right after, it must call the matching hook (<code>onRemoved</code>, <code>onRenamed</code>, <code>onMoved</code>). The hook updates all four structures.</p><p class="why">Forget the hook and search shows files that are gone. The last topic in the list shows exactly that.</p>',
+        base({ 'ov:del': 'bad', 'ov:tree': 'hot', 'ov:ni': 'hot', 'ov:ext': 'hot', 'ov:rec': 'hot' }, [L('ov:l6', 360, 330, 385, 262, 'bad')])));
+      return fr;
+    }
+  });
+
+  /* ---------- Tree and folder sizes ---------- */
+  scenes.push({
+    id: 'tree', tag: 'Feature 1 · Folder explorer', title: 'Tree and folder sizes', h: 440,
+    question: 'How does the app know how big a folder is when only files have a size?',
+    speed: [['Visit every node', 'O(n), each node once'], ['Find a child by name', 'O(k) for k items in that folder'], ['Path of a node', 'O(depth)']],
+    code: ['core/tree.py: TreeNode', 'algorithms/treeTraversal.py: calculateFolderSize, collectFiles', 'tests/testTree.py, tests/testTreeTraversal.py', 'docs/04Tree.md'],
+    viva: [['Why post-order for sizes?', 'A parent\'s size needs its children\'s sizes first, so the children are finished before the parent.'], ['Why is a tree not enough for dependencies?', 'A tree item has one parent. A file can be used by many files, so we need a graph.']],
+    frames: function () {
+      var data = {
+        root: { kids: ['docs', 'b.txt', 'empty'], folder: true },
+        docs: { kids: ['a.pdf', 'deep'], folder: true },
+        deep: { kids: ['c.jpg', 'd.txt'], folder: true },
+        empty: { kids: [], folder: true },
+        'a.pdf': { size: 5 }, 'c.jpg': { size: 20 }, 'd.txt': { size: 3 }, 'b.txt': { size: 10 }
+      };
+      var depth = { root: 0, docs: 1, 'b.txt': 1, empty: 1, 'a.pdf': 2, deep: 2, 'c.jpg': 3, 'd.txt': 3 };
+      var leafX = { 'a.pdf': 110, 'c.jpg': 280, 'd.txt': 450, 'b.txt': 640, empty: 810 };
+      var pos = {};
+      (function place(n) {
+        var d = data[n];
+        if (!d.kids || d.kids.length === 0) { pos[n] = { x: leafX[n], y: 50 + depth[n] * 100 }; return; }
+        d.kids.forEach(place);
+        pos[n] = { x: (pos[d.kids[0]].x + pos[d.kids[d.kids.length - 1]].x) / 2, y: 50 + depth[n] * 100 };
+      })('root');
+      var parent = { docs: 'root', 'b.txt': 'root', empty: 'root', 'a.pdf': 'docs', deep: 'docs', 'c.jpg': 'deep', 'd.txt': 'deep' };
+      var computed = {};
+      function sizeText(n) {
+        if (data[n].folder) return computed[n] !== undefined ? computed[n] + ' MB' : '?';
+        return data[n].size + ' MB';
+      }
+      function draw(stat, badge, extra) {
+        var it = [];
+        Object.keys(pos).forEach(function (n) {
+          var p = pos[n];
+          it.push(B('tn:' + n, p.x - 56, p.y - 24, 112, 48, n, stat[n] || 'n', (data[n].folder ? 'folder  ' : 'file  ') + sizeText(n), { m: 1, fs: 14 }));
+          if (parent[n]) it.push(L('te:' + n, pos[parent[n]].x, pos[parent[n]].y + 24, p.x, p.y - 24, '', false));
+          if (badge && badge[n]) it.push(T('tb:' + n, p.x - 56, p.y - 29, '#' + badge[n], 'mut'));
+        });
+        return it.concat(extra || []);
+      }
+      var fr = [];
+      fr.push(F('<p>A folder on disk becomes a <b>tree</b>. Each box is a <code>TreeNode</code> with a name, a size, a <code>parent</code> and a list of <code>children</code>. Files know their own size. <b>Folders do not</b> (shown as <code>?</code>).</p>', draw({})));
+      var order = [];
+      (function post(n) { (data[n].kids || []).forEach(post); order.push(n); })('root');
+      var stat = {}, badge = {}, step = 0;
+      order.forEach(function (n) {
+        step++;
+        badge[n] = step;
+        var txt;
+        if (data[n].folder) {
+          var parts = data[n].kids.map(function (k) { return k + ' (' + (data[k].folder ? computed[k] : data[k].size) + ')'; });
+          var total = data[n].kids.reduce(function (s, k) { return s + (data[k].folder ? computed[k] : data[k].size); }, 0);
+          computed[n] = total;
+          txt = '<p><code>calculateFolderSize(' + n + ')</code>: all children are finished, so add them up. ' + (parts.length ? parts.join(' + ') : 'no children') + ' = <b>' + total + ' MB</b>.</p>' +
+            '<p class="why">Post-order: children first, parent last. That is why a folder\'s size is always ready when we need it.</p>';
+        } else {
+          txt = '<p><code>' + n + '</code> is a file. It already knows its size: <b>' + data[n].size + ' MB</b>. Nothing to add.</p>';
+        }
+        var s2 = {}; Object.keys(stat).forEach(function (k) { s2[k] = stat[k]; });
+        s2[n] = 'hot';
+        fr.push(F(txt, draw(s2, badge)));
+        stat[n] = 'ok';
+      });
+      fr.push(F('<p>Every folder now has its size. The order of work (the small numbers) went <b>deepest first, root last</b>. This is called <b>post-order</b>. Cost: each node is visited once, so <b>O(n)</b>.</p>', draw(stat, badge)));
+      // pre-order
+      var pre = [];
+      (function preo(n) { pre.push(n); (data[n].kids || []).forEach(preo); })('root');
+      var pb = {}, pstat = {}, got = [];
+      pre.forEach(function (n, i) {
+        pb[n] = i + 1;
+        var s2 = {}; Object.keys(pstat).forEach(function (k) { s2[k] = pstat[k]; });
+        s2[n] = 'hot';
+        var isFile = !data[n].folder;
+        if (isFile) got.push(n);
+        var txt = isFile
+          ? '<p><code>collectFiles</code> (pre-order, parent first): <code>' + n + '</code> is a file, so keep it.</p>'
+          : '<p><code>collectFiles</code> (pre-order, parent first): <code>' + n + '</code> is a folder. Go inside it.</p>';
+        var extra = [T('tc', 460, 418, got.length ? 'files collected: ' + got.join(', ') : 'files collected: none yet', 'calc', 'middle')];
+        fr.push(F(txt + (i === 0 ? '<p class="why">A second walk, in the opposite order, to list every file. Feature 3 uses it to find the biggest files and duplicates.</p>' : ''), draw(s2, pb, extra)));
+        pstat[n] = isFile ? 'ok' : 'a';
+      });
+      return fr;
+    }
+  });
+
+  /* ---------- Stack: Back and Forward ---------- */
+  scenes.push({
+    id: 'stack', tag: 'Feature 1 · Folder explorer', title: 'Back and Forward with two stacks', h: 430,
+    question: 'How do the Back and Forward buttons remember where you have been?',
+    speed: [['push, pop, peek', 'O(1) each'], ['Open a folder', 'O(1) for the stacks, O(k) to find the child']],
+    code: ['core/stack.py', 'features/explorer.py: openFolder, goBack, goForward', 'tests/testStack.py, tests/testExplorer.py', 'docs/01Stack.md, docs/05Explorer.md'],
+    viva: [['Why two stacks?', 'The most recent folder is the first one to go back to (last in, first out). The second stack remembers where Back came from.'], ['Why clear Forward on a new folder?', 'The old forward path no longer makes sense, like a web browser.']],
+    frames: function () {
+      function draw(cur, back, fwd, hot, note) {
+        hot = hot || {};
+        var it = [
+          T('s:cap', 460, 30, 'current folder', 'mut', 'middle'),
+          T('s:cb', 165, 408, 'Back stack (top = newest)', 'h', 'middle'),
+          T('s:cf', 755, 408, 'Forward stack (top = newest)', 'h', 'middle'),
+          B('s:slot', 350, 44, 220, 64, '', 'ghost'),
+          L('s:b1', 60, 380, 270, 380, '', false), L('s:b2', 650, 380, 860, 380, '', false)
+        ];
+        if (cur) it.push(B('f:' + cur, 350, 44, 220, 64, cur, hot[cur] || 'a', '', MONO));
+        back.forEach(function (n, i) { it.push(B('f:' + n, 60, 328 - i * 52, 210, 44, n, hot[n] || 'n', i === back.length - 1 ? 'top' : '', MONO)); });
+        fwd.forEach(function (n, i) { it.push(B('f:' + n, 650, 328 - i * 52, 210, 44, n, hot[n] || 'n', i === fwd.length - 1 ? 'top' : '', MONO)); });
+        if (note) it.push(T('s:note', 460, 150, note, 'calc', 'middle'));
+        return it;
+      }
+      var fr = [], cur = 'root', back = [], fwd = [];
+      fr.push(F('<p>The explorer keeps <b>two stacks</b> of folders. The big box is the folder you are in. At the start you are in <code>root</code> and both stacks are empty.</p>', draw(cur, back, fwd)));
+      function open(name) {
+        var nb = back.concat([cur]);
+        fr.push(F('<p><code>openFolder(\'' + name + '\')</code>, part 1. The folder we are leaving, <code>' + cur + '</code>, is <b>pushed</b> on the Back stack.</p>', draw(null, nb, fwd, { [cur]: 'hot' }, 'back.push(' + cur + ')')));
+        var hadFwd = fwd.length;
+        var old = cur; cur = name; back = nb; fwd = [];
+        fr.push(F('<p>Part 2. <code>' + name + '</code> becomes the current folder.' + (hadFwd ? ' The <b>Forward stack is emptied</b>: a new path makes the old forward path meaningless, like in a web browser.' : ' The Forward stack stays empty.') + '</p>', draw(cur, back, fwd, { [cur]: 'hot' }, hadFwd ? 'forward.clear()' : '')));
+      }
+      function goBack() {
+        var nf = fwd.concat([cur]), prev = back[back.length - 1];
+        fr.push(F('<p><code>goBack()</code>, part 1. The current folder <code>' + cur + '</code> is <b>pushed</b> on the Forward stack, so we can return to it.</p>', draw(null, back, nf, { [cur]: 'hot' }, 'forward.push(' + cur + ')')));
+        var nb = back.slice(0, back.length - 1);
+        fwd = nf; back = nb; cur = prev;
+        fr.push(F('<p>Part 2. The top of the Back stack, <code>' + prev + '</code>, is <b>popped</b> and becomes the current folder.</p>', draw(cur, back, fwd, { [cur]: 'hot' }, 'current = back.pop()')));
+      }
+      function goForward() {
+        var nb = back.concat([cur]), nxt = fwd[fwd.length - 1];
+        fr.push(F('<p><code>goForward()</code>, part 1. The current folder <code>' + cur + '</code> is <b>pushed</b> on the Back stack.</p>', draw(null, nb, fwd, { [cur]: 'hot' }, 'back.push(' + cur + ')')));
+        back = nb; fwd = fwd.slice(0, fwd.length - 1); cur = nxt;
+        fr.push(F('<p>Part 2. The top of the Forward stack, <code>' + nxt + '</code>, is <b>popped</b> and becomes the current folder.</p>', draw(cur, back, fwd, { [cur]: 'hot' }, 'current = forward.pop()')));
+      }
+      open('docs'); open('deep'); goBack(); goBack(); goForward(); open('empty');
+      fr.push(F('<p>Three rules to remember: <b>open</b> pushes the old folder on Back and clears Forward. <b>Back</b> moves the current folder to Forward. <b>Forward</b> moves it back to Back. Every step is O(1).</p>', draw(cur, back, fwd)));
+      return fr;
+    }
+  });
+
+  /* ---------- Hash map ---------- */
+  scenes.push({
+    id: 'hash', tag: 'Building block', title: 'Hash map: buckets and collisions', h: 500,
+    question: 'How can a lookup by name be almost instant, without checking every item?',
+    speed: [['put, get, contains, remove', 'O(1) on average'], ['Worst case', 'O(n) if all keys land in one bucket'], ['Resize', 'O(n), but rare, so put is O(1) on average']],
+    code: ['core/hashMap.py: hashKey, indexFor, put, get, remove, resize', 'tests/testHashMap.py', 'docs/03HashMap.md'],
+    viva: [['What is a collision?', 'Two keys that land in the same bucket. We use chaining: each bucket holds a list.'], ['Why resize at 0.75?', 'Buckets stay short, so lookups stay fast, without wasting too much memory.'], ['Why re-place every entry on resize?', 'The bucket number is hash % capacity, so a new capacity can mean a new bucket.']],
+    frames: function () {
+      var MOD = 1000000007;
+      function hashOf(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % MOD; return h; }
+      function expr(s) {
+        var h = 0, parts = [];
+        for (var i = 0; i < s.length; i++) {
+          var c = s.charCodeAt(i), nh = h * 31 + c;
+          parts.push(i === 0 ? '' + c : h + '×31+' + c + ' = ' + nh); h = nh;
+        }
+        return parts.join('  →  ');
+      }
+      function count(bs) { return bs.reduce(function (s, b) { return s + b.length; }, 0); }
+      function draw(cap, buckets, o) {
+        o = o || {};
+        var rowH = cap <= 4 ? 58 : 46, gap = 6, it = [];
+        for (var i = 0; i < cap; i++) {
+          var y = 64 + i * (rowH + gap);
+          it.push(B('row:' + i, 150, y, 740, rowH, '', (o.rowCls && o.rowCls[i]) || 'row'));
+          it.push(T('rl:' + i, 40, y + rowH / 2 + 5, 'bucket ' + i, 'mut'));
+          (buckets[i] || []).forEach(function (k, j) {
+            it.push(B('k:' + k, 170 + j * 150, y + 7, 130, rowH - 14, k, (o.chip && o.chip[k]) || 'a', '', MONO));
+          });
+        }
+        var n = count(buckets);
+        it.push(T('calc', 40, 30, o.calc || '', 'calc'));
+        it.push(T('load', 890, 30, 'size ' + n + ' / capacity ' + cap + ' = ' + (n / cap).toFixed(2), o.loadBad ? 'bad' : 'mut', 'end'));
+        return it;
+      }
+      var fr = [], cap = 4, buckets = [[], [], [], []];
+      fr.push(F('<p>A hash map is a row of <b>buckets</b> (numbered 0, 1, 2 ...). To store a key, we turn it into a number (the <b>hash</b>), then use <code>hash % capacity</code> to choose the bucket. Here the capacity is 4.</p><p class="why">To find the key later, we compute the same number and look in only that one bucket.</p>', draw(cap, buckets, { calc: 'bucket number = hash(key) % capacity' })));
+      function put(key) {
+        var h = hashOf(key), idx = h % cap, others = buckets[idx].slice();
+        buckets[idx].push(key);
+        var rowCls = {}; rowCls[idx] = others.length ? 'row hot' : 'row a';
+        var txt = '<p><code>put("' + key + '")</code>: hash = <b>' + h + '</b>, and ' + h + ' % ' + cap + ' = <b>' + idx + '</b>, so it goes into bucket ' + idx + '.</p>';
+        if (others.length) txt = '<p><code>put("' + key + '")</code>: hash = <b>' + h + '</b>, and ' + h + ' % ' + cap + ' = <b>' + idx + '</b>. Bucket ' + idx + ' already holds <code>' + others.join(', ') + '</code>. That is a <b>collision</b>. <b>Chaining</b> solves it: the new entry joins the same bucket.</p>';
+        fr.push(F(txt, draw(cap, buckets, { rowCls: rowCls, chip: { [key]: 'hot' }, calc: 'hash("' + key + '") = ' + expr(key) + '    |    ' + h + ' % ' + cap + ' = ' + idx }),
+          key.length > 2 && !others.length ? 'The hash multiplies the total so far by 31 and adds the next letter\'s code.' : ''));
+        var n = count(buckets);
+        if (n / cap > 0.75) {
+          fr.push(F('<p><b>Too crowded.</b> The load is ' + n + ' / ' + cap + ' = <b>' + (n / cap).toFixed(2) + '</b>, which is above 0.75. Long chains would slow lookups down, so <code>resize()</code> doubles the buckets to <b>' + cap * 2 + '</b>.</p>', draw(cap, buckets, { calc: 'load ' + (n / cap).toFixed(2) + ' > 0.75  →  resize', loadBad: true })));
+          var oldCap = cap, old = buckets; cap = cap * 2;
+          var padded = old.map(function (b) { return b.slice(); });
+          while (padded.length < cap) padded.push([]);
+          fr.push(F('<p>The table now has <b>' + cap + '</b> buckets, but the entries are still where the old rule (<code>% ' + oldCap + '</code>) put them. The bucket number depends on the capacity, so <b>every entry must be placed again</b>.</p>', draw(cap, padded, { calc: 'new rule: hash % ' + cap })));
+          var nb = []; for (var i = 0; i < cap; i++) nb.push([]);
+          var moves = [];
+          old.forEach(function (b) { b.forEach(function (k) { var ni = hashOf(k) % cap; nb[ni].push(k); moves.push(k + ': ' + hashOf(k) + ' % ' + cap + ' = ' + ni); }); });
+          buckets = nb;
+          fr.push(F('<p>Every entry is placed again with the new capacity: ' + moves.map(function (m) { return '<code>' + m + '</code>'; }).join(', ') + '.</p><p class="why">Keys with the same hash (like "Aa" and "BB") always stay together, at any capacity.</p>', draw(cap, buckets, { calc: 're-placed with hash % ' + cap })));
+        }
+      }
+      ['ab', 'cat', 'Aa', 'BB', 'dog'].forEach(put);
+      // get
+      var key = 'BB', gh = hashOf(key), gi = gh % cap, chain = buckets[gi].slice();
+      fr.push(F('<p><code>get("BB")</code>: compute the same hash (' + gh + ') and the same bucket (<b>' + gi + '</b>). We go straight there and ignore every other bucket.</p>', draw(cap, buckets, { rowCls: { [gi]: 'row hot' }, calc: 'hash("BB") = ' + gh + '    |    ' + gh + ' % ' + cap + ' = ' + gi })));
+      for (var j = 0; j < chain.length; j++) {
+        var k2 = chain[j];
+        if (k2 === key) {
+          fr.push(F('<p>Is <code>"' + k2 + '"</code> equal to <code>"' + key + '"</code>? <b>Yes.</b> Found it. Only ' + (j + 1) + ' comparison' + (j ? 's' : '') + ' were needed, not one per stored key.</p>', draw(cap, buckets, { rowCls: { [gi]: 'row ok' }, chip: { [k2]: 'ok' }, calc: 'found' })));
+        } else {
+          fr.push(F('<p>Is <code>"' + k2 + '"</code> equal to <code>"' + key + '"</code>? <b>No.</b> They share a bucket because their hash is the same, but they are different keys. Check the next entry in the chain.</p>', draw(cap, buckets, { rowCls: { [gi]: 'row hot' }, chip: { [k2]: 'bad' }, calc: 'comparing keys in bucket ' + gi })));
+        }
+      }
+      return fr;
+    }
+  });
+
+  /* ---------- Search by type ---------- */
+  scenes.push({
+    id: 'ext', tag: 'Feature 2 · Smart search', title: 'Search by file type', h: 440,
+    question: 'How does the type filter return every PDF at once?',
+    speed: [['Look up a type', 'O(1)'], ['Build the map', 'O(n) for n files, once per scan']],
+    code: ['services/appState.py: indexNode puts each file into extMap', 'algorithms/fileNames.py: extensionOf, normalizeExtension', 'features/search.py: searchByType, filterByType', 'docs/07Search.md'],
+    viva: [['Why a hash map for type?', 'The question is exact: all files with this extension. A hash map answers in O(1).'], ['What about a file with no extension?', 'It goes under the key "" (empty).']],
+    frames: function () {
+      var files = ['report.pdf', 'photo.JPG', 'budget.pdf', 'notes', 'song.mp3', 'Scan.PDF'];
+      function extOf(n) { var d = n.lastIndexOf('.'); return (d <= 0 || d === n.length - 1) ? '' : n.slice(d).toLowerCase(); }
+      function draw(done, hotFile, rows, q) {
+        var it = [T('ex:h1', 30, 30, 'files found by the scan', 'h'), T('ex:h2', 330, 30, 'extMap (hash map): extension → list of files', 'h')];
+        files.forEach(function (f, i) {
+          var cls = f === hotFile ? 'hot' : (done.indexOf(f) >= 0 ? 'n' : 'n');
+          it.push(B('ef:' + f, 30, 50 + i * 54, 200, 42, f, cls, done.indexOf(f) >= 0 ? 'indexed' : '', MONO));
+        });
+        rows.forEach(function (r, ri) {
+          var y = 50 + ri * 76;
+          it.push(B('er:' + r.key, 330, y, 120, 54, r.key === '' ? '(none)' : r.key, q && q.row === r.key ? (q.cls) : 'a', 'key', MONO));
+          r.files.forEach(function (f, j) { it.push(B('ec:' + f, 470 + j * 150, y + 4, 140, 46, f, (q && q.row === r.key) ? 'ok' : (f === hotFile ? 'hot' : 'n'), '', Object.assign({ fs: 13 }, MONO))); });
+        });
+        if (q && q.msg) it.push(T('ex:q', 460, 428, q.msg, 'calc', 'middle'));
+        return it;
+      }
+      var fr = [], rows = [], done = [];
+      fr.push(F('<p>While building the indexes, each <b>file</b> goes into a hash map. The key is its <b>extension</b> (lowercase, with the dot). The value is a list of every file with that extension.</p>', draw(done, null, rows)));
+      files.forEach(function (f) {
+        var e = extOf(f), row = rows.filter(function (r) { return r.key === e; })[0], isNew = !row;
+        if (!row) { row = { key: e, files: [] }; rows.push(row); }
+        row.files.push(f); done.push(f);
+        var capital = f !== f.toLowerCase() ? ' Capitals are ignored: <code>' + f + '</code> becomes <code>' + (e || '""') + '</code>.' : '';
+        fr.push(F('<p><code>extensionOf("' + f + '")</code> = <code>' + (e === '' ? '""' : '"' + e + '"') + '</code>. ' + (isNew ? 'No row for this key yet, so <code>extMap.put</code> makes a new list.' : 'The key exists, so the file is added to its list.') + capital + (e === '' ? ' A name with no dot has no extension.' : '') + '</p>', draw(done, f, rows)));
+      });
+      var pdfRow = rows.filter(function (r) { return r.key === '.pdf'; })[0];
+      fr.push(F('<p>The user types <code>PDF</code> in the type filter. <code>normalizeExtension</code> makes it <code>".pdf"</code>: lowercase, with a dot. So <code>pdf</code>, <code>.pdf</code> and <code>.PDF</code> all work.</p>', draw(done, null, rows, { row: '.pdf', cls: 'hot', msg: 'normalizeExtension("PDF") = ".pdf"' })));
+      fr.push(F('<p><code>extMap.get(".pdf")</code> goes straight to the row. The answer is the whole list: <b>' + pdfRow.files.join(', ') + '</b>. No file was checked one by one.</p>', draw(done, null, rows, { row: '.pdf', cls: 'ok', msg: 'result: ' + pdfRow.files.length + ' files' })));
+      return fr;
+    }
+  });
+
+  /* ---------- AVL tree ---------- */
+  scenes.push({
+    id: 'avl', tag: 'Feature 2 · Smart search', title: 'AVL tree: staying balanced', h: 480,
+    question: 'Why not a plain search tree for file names? And how does an AVL tree fix its problem?',
+    speed: [['insert, find, remove', 'O(log n), always'], ['Plain BST on sorted input', 'O(n): it becomes a chain'], ['Prefix search', 'O(log n + k) for k results']],
+    code: ['core/avlTree.py: insertNode, deleteKey, rebalance, rotateLeft, rotateRight', 'tests/testAvlTree.py', 'docs/06AvlTree.md'],
+    viva: [['Why AVL and not a plain BST?', 'A scan returns names in alphabetical order, which turns a plain BST into a chain with O(n) search. AVL keeps the height at O(log n).'], ['What is the balance factor?', 'Height of the left side minus the right side. It must stay -1, 0 or +1.'], ['How many rotations?', 'Insert needs at most one (or one double rotation). Delete can need one at every level.']],
+    frames: function () {
+      var keys = ['a', 'b', 'c', 'd', 'e', 'f', 'g'], avl = null, bst = null;
+      function draw(stA, stB, showBf) {
+        var la = layoutTree(avl, 20, 450, 80, 58), lb = layoutTree(bst, 480, 900, 80, 58);
+        return [T('av:t1', 235, 28, 'AVL tree (balances itself)', 'h', 'middle'), T('av:t2', 690, 28, 'plain search tree (never balances)', 'h', 'middle')]
+          .concat(treeItems('A:', la, stA, 44, 34, showBf)).concat(treeItems('P:', lb, stB, 44, 34, false));
+      }
+      var fr = [];
+      fr.push(F('<p>A <b>search tree</b> keeps smaller keys on the left and bigger keys on the right, so a search goes left or right at each step. The risk is the <b>shape</b>. File scans return names in alphabetical order, so we insert <code>a, b, c, d, e, f, g</code> in that order into two trees: an <b>AVL tree</b> and a <b>plain</b> one.</p><p class="why">Each AVL node shows its <b>balance factor</b>, <code>bf</code> = height(left) − height(right). The AVL rule: it must always be −1, 0 or +1.</p>', [T('av:t1', 235, 28, 'AVL tree (balances itself)', 'h', 'middle'), T('av:t2', 690, 28, 'plain search tree (never balances)', 'h', 'middle')]));
+      keys.forEach(function (k, ki) {
+        bst = insPlain(bst, k); avl = insPlain(avl, k);
+        var bad = findBad(avl), stA = { [k]: 'hot' }, stB = { [k]: 'hot' };
+        if (bad) stA[bad.key] = 'bad';
+        var where = ki === 0 ? 'it becomes the root' : 'it goes to the right of the last key, because it is bigger';
+        if (bad) {
+          fr.push(F('<p><code>insert("' + k + '")</code>: ' + where + ' in both trees. In the AVL tree, node <code>' + bad.key + '</code> now has balance factor <b>' + (bad.bf > 0 ? '+' : '') + bad.bf + '</b>: one side is 2 levels taller than the other. The AVL rule is broken, so the tree must <b>rotate</b>.</p>', draw(stA, stB, true)));
+          var log = []; avl = fixT(avl, log);
+          var stA2 = {}; log.forEach(function (l) { stA2[l.at] = 'hot'; if (l.child) stA2[l.child] = 'hot'; });
+          var l0 = log[0], say;
+          if (l0.type === 'RR') say = '<b>right-right</b> case: the right side is too tall, so <code>rotateLeft("' + l0.at + '")</code>. The right child moves up and takes its place, and <code>' + l0.at + '</code> steps down to the left.';
+          else if (l0.type === 'LL') say = '<b>left-left</b> case: <code>rotateRight("' + l0.at + '")</code>.';
+          else if (l0.type === 'LR') say = '<b>left-right</b> case: first <code>rotateLeft("' + l0.child + '")</code>, then <code>rotateRight("' + l0.at + '")</code>.';
+          else say = '<b>right-left</b> case: first <code>rotateRight("' + l0.child + '")</code>, then <code>rotateLeft("' + l0.at + '")</code>.';
+          fr.push(F('<p>' + say + ' The order of the keys is unchanged, but the tree is balanced again. Every balance factor is back within −1 to +1.</p><p class="why">The plain tree on the right is still a chain, because nothing fixes it.</p>', draw(stA2, stB, true)));
+        } else {
+          fr.push(F('<p><code>insert("' + k + '")</code>: ' + where + ' in both trees.' + (ki === 0 ? '' : ' In the AVL tree every balance factor is still −1, 0 or +1, so <b>nothing needs fixing</b>.') + '</p>', draw(stA, stB, true)));
+        }
+      });
+      fr.push(F('<p>Final shapes: the AVL tree has height <b>' + treeHeight(avl) + '</b>, the plain tree has height <b>' + treeHeight(bst) + '</b>. Finding <code>g</code> takes ' + treeHeight(avl) + ' steps against ' + treeHeight(bst) + '.</p><p>With 1000 sorted names, the AVL tree stays about <b>10 levels</b> tall (log₂ n), and the plain tree becomes <b>1000</b> levels tall, which is as slow as a list. That is why Feature 2 uses an AVL tree.</p>', draw({}, {}, true)));
+      return fr;
+    }
+  });
+
+  /* ---------- Prefix search ---------- */
+  scenes.push({
+    id: 'prefix', tag: 'Feature 2 · Smart search', title: 'Search by the start of a name', h: 460,
+    question: 'How does typing "rep" find all matching names without looking at every file?',
+    speed: [['prefixSearch', 'O(log n + k) for k results'], ['Names never looked at', 'skipped whole, not checked one by one']],
+    code: ['core/avlTree.py: prefixSearch, collect', 'features/search.py: searchByPrefix', 'tests/testAvlTree.py, tests/testSearch.py', 'docs/06AvlTree.md, docs/07Search.md'],
+    viva: [['Why does it work?', 'Names that start with the same letters sit side by side in sorted order, so they form one block in the tree.'], ['Can it find "final" inside "report_final"?', 'No, only the start of a name. The slower "contains" search can.']],
+    frames: function () {
+      var names = ['mango', 'notes', 'photo', 'apple', 'a', 'report', 'reprint', 'reprot', 'repz', 'rez', 'zoo'], prefix = 'rep', root = null;
+      names.forEach(function (n) { root = insPlain(root, n); root = fixT(root, []); });
+      var lay = layoutTree(root, 40, 880, 60, 72), total = names.length;
+      var status = {}, results = [], fr = [];
+      function items(cur, finalDim) {
+        var st = {};
+        Object.keys(lay).forEach(function (k) { st[k] = status[k] || (finalDim ? 'dim' : 'n'); });
+        if (cur) st[cur] = 'hot';
+        var it = treeItems('N:', lay, st, 96, 36, false, 14);
+        it.push(T('pf:q', 460, 24, 'looking for names that start with "' + prefix + '"', 'calc', 'middle'));
+        it.push(T('pf:r', 30, 408, 'matches (in order):', 'h'));
+        results.forEach(function (r, i) { it.push(B('R:' + r, 200 + i * 130, 388, 118, 36, r, 'ok', '', { m: 1, fs: 14 })); });
+        return it;
+      }
+      fr.push(F('<p>The names are stored in an AVL tree (alphabetical: smaller on the left). The user types <code>rep</code>. Names starting with <code>rep</code> sit <b>side by side</b> in sorted order, so they form one block. We only need to find where that block starts and walk along it.</p>', items(null)));
+      function collect(n) {
+        if (!n) return;
+        if (n.key < prefix) {
+          status[n.key] = 'skip';
+          fr.push(F('<p><code>' + n.key + '</code> is smaller than <code>' + prefix + '</code>. So it, and everything on its left, is <b>too small</b>. Skip the whole left side and go right.</p>', items(n.key)));
+          status[n.key] = 'dim';
+          collect(n.right); return;
+        }
+        fr.push(F('<p><code>' + n.key + '</code> is bigger than or equal to <code>' + prefix + '</code>, so a match could be here or on its left. <b>Look left first.</b></p>', items(n.key)));
+        status[n.key] = 'a';
+        collect(n.left);
+        if (n.key.indexOf(prefix) === 0) {
+          status[n.key] = 'ok'; results.push(n.key);
+          fr.push(F('<p><code>' + n.key + '</code> starts with <code>' + prefix + '</code>: <b>a match</b>. Keep it, then look right.</p>', items(n.key)));
+          status[n.key] = 'ok';
+          collect(n.right);
+        } else {
+          status[n.key] = 'bad';
+          fr.push(F('<p><code>' + n.key + '</code> is bigger than <code>' + prefix + '</code> but does <b>not</b> start with it. We are past the block. Everything on its right is bigger still, so <b>stop</b> here.</p>', items(n.key)));
+        }
+      }
+      collect(root);
+      var visited = 0; Object.keys(lay).forEach(function (k) { if (status[k] && status[k] !== 'dim' || status[k] === 'dim') visited++; });
+      var looked = 0; Object.keys(lay).forEach(function (k) { if (status[k]) looked++; });
+      fr.push(F('<p>Result: <b>' + results.join(', ') + '</b>. The faded names were never opened at all: we looked at <b>' + looked + ' of ' + total + '</b> names. In a folder with 100,000 names the gap is huge: about log₂ n steps to find the start, plus the matches themselves.</p>', items(null, true)));
+      return fr;
+    }
+  });
+
+  /* ---------- Heap ---------- */
+  scenes.push({
+    id: 'heap', tag: 'Feature 3 · Space and duplicates', title: 'Heap: biggest files', h: 440,
+    question: 'How does the app find the 3 biggest files without sorting all of them?',
+    speed: [['peek', 'O(1)'], ['push, pop, replaceTop', 'O(log n)'], ['Biggest k of n files', 'O(n log k), no full sort']],
+    code: ['core/heap.py: Heap(higherPriority), siftUp, siftDown', 'features/spaceDuplicates.py: findLargestFiles', 'tests/testHeap.py', 'docs/08Heap.md'],
+    viva: [['Why a min-heap for the largest files?', 'The smallest of the k we keep is the next to throw out, and the min-heap has it on top.'], ['Why O(n log k) and not O(n log n)?', 'The heap never holds more than k items.'], ['How is a tree stored in a list?', 'Parent of i is (i-1)//2. Children are 2i+1 and 2i+2.']],
+    frames: function () {
+      var fr = [], arr = [], pre = 'p1:', stream = null;
+      function posOf(i) { var L2 = Math.floor(Math.log2(i + 1)), n = 1 << L2, p = i + 1 - n; return { x: 460 + ((p + 0.5) / n - 0.5) * 700, y: 100 + L2 * 72 }; }
+      function draw(hot, note, ghost) {
+        hot = hot || {};
+        var it = [T('h:title', 460, 70, note || '', 'calc', 'middle'), T('h:arr', 40, 372, 'the same heap stored in a list:', 'mut')];
+        arr.forEach(function (v, i) {
+          var p = posOf(i);
+          it.push(B(pre + 't:' + v, p.x - 26, p.y - 21, 52, 42, '' + v, hot[v] || 'a', '', MONO));
+          if (i > 0) { var q = posOf((i - 1) >> 1); it.push(L(pre + 'te:' + v, q.x, q.y + 21, p.x, p.y - 21, '', false)); }
+          it.push(B(pre + 'c:' + v, 40 + i * 70, 384, 62, 40, '' + v, hot[v] || 'a', '', MONO));
+          it.push(T(pre + 'ci:' + v, 71 + i * 70, 436, '' + i, 'mut', 'middle'));
+        });
+        if (ghost) it.push(B(pre + 'g:' + ghost.v, ghost.x, ghost.y, 52, 42, '' + ghost.v, ghost.c || 'bad', '', MONO));
+        if (stream) {
+          it.push(T('h:st', 40, 22, 'file sizes arriving:', 'mut'));
+          stream.forEach(function (s, i) { it.push(B('S:' + s.v, 190 + i * 76, 8, 62, 32, '' + s.v, s.c, '', MONO)); });
+        }
+        return it;
+      }
+      function cmpName(a, b) { return a + ' is smaller than ' + b; }
+      function siftUp(i, v) {
+        while (i > 0) {
+          var p = (i - 1) >> 1;
+          if (arr[i] < arr[p]) {
+            var a = arr[i], b = arr[p]; arr[i] = b; arr[p] = a;
+            fr.push(F('<p><code>' + a + '</code> is smaller than its parent <code>' + b + '</code>, so they <b>swap</b>. (Parent of index ' + i + ' is (' + i + '−1)//2 = ' + p + '.)</p>', draw({ [a]: 'hot', [b]: 'hot' }, 'sift up: swap ' + a + ' and ' + b)));
+            i = p;
+          } else {
+            fr.push(F('<p><code>' + arr[i] + '</code> is not smaller than its parent <code>' + arr[p] + '</code>. It <b>stays</b>. The heap rule holds again.</p>', draw({ [arr[i]]: 'ok' }, 'no swap needed')));
+            return;
+          }
+        }
+        fr.push(F('<p><code>' + arr[0] + '</code> reached the top. The smallest value is always at index 0.</p>', draw({ [arr[0]]: 'ok' }, 'it is the new top')));
+      }
+      function push(v) {
+        arr.push(v);
+        fr.push(F('<p><code>push(' + v + ')</code>: put it in the next free place, at the end of the list (index ' + (arr.length - 1) + '). It might break the rule, so it floats up.</p>', draw({ [v]: 'hot' }, 'push ' + v + ' at the end')));
+        siftUp(arr.length - 1, v);
+      }
+      function siftDown(i) {
+        while (true) {
+          var l = 2 * i + 1, r = 2 * i + 2, m = i;
+          if (l < arr.length && arr[l] < arr[m]) m = l;
+          if (r < arr.length && arr[r] < arr[m]) m = r;
+          if (m === i) {
+            fr.push(F('<p><code>' + arr[i] + '</code> is not bigger than its children. It <b>stays</b>. Done.</p>', draw({ [arr[i]]: 'ok' }, 'no swap needed')));
+            return;
+          }
+          var a = arr[i], b = arr[m]; arr[i] = b; arr[m] = a;
+          fr.push(F('<p><code>' + a + '</code> is bigger than its smaller child <code>' + b + '</code>, so they <b>swap</b>. (Children of index ' + i + ' are ' + l + ' and ' + r + '.)</p>', draw({ [a]: 'hot', [b]: 'hot' }, 'sift down: swap ' + a + ' and ' + b)));
+          i = m;
+        }
+      }
+      function pop() {
+        var top = arr[0], last = arr[arr.length - 1];
+        var gp = posOf(0);
+        arr.pop();
+        if (arr.length) arr[0] = last;
+        fr.push(F('<p><code>pop()</code>: the top, <code>' + top + '</code>, is the answer. To keep the list without a gap, the <b>last item</b> (<code>' + last + '</code>) moves to the top. Now it may be too big up there, so it sinks.</p>', draw(arr.length ? { [last]: 'hot' } : {}, 'removed ' + top, { v: top, x: gp.x - 26 - 90, y: gp.y - 21 - 10, c: 'bad' })));
+        if (arr.length) siftDown(0);
+        return top;
+      }
+      // Part 1
+      fr.push(F('<p>A <b>min-heap</b> keeps the <b>smallest</b> value on top. It is stored in a plain list but read as a tree: the parent of index <code>i</code> is <code>(i−1)//2</code>, and its children are <code>2i+1</code> and <code>2i+2</code>. Rule: no child is smaller than its parent.</p><p class="why">Part 1: push 8, 5, 9, 3, 6, 1 and watch how values float up.</p>', draw({}, 'min-heap: smallest on top')));
+      [8, 5, 9, 3, 6, 1].forEach(push);
+      pop();
+      // Part 2
+      arr = []; pre = 'p2:';
+      var sizes = [5, 9, 2, 7, 1], k = 3;
+      stream = sizes.map(function (v) { return { v: v, c: 'n' }; });
+      fr.push(F('<p><b>Part 2: the biggest 3 of these 5 file sizes</b> (<code>findLargestFiles</code>, k = 3). Keep a min-heap of size 3. Its top is the <b>smallest of our current top 3</b>, which is the one to throw out first.</p>', draw({}, 'min-heap of size ' + k)));
+      sizes.forEach(function (v, si) {
+        stream = sizes.map(function (x, j) { return { v: x, c: j < si ? 'dim' : (j === si ? 'hot' : 'n') }; });
+        if (arr.length < k) {
+          fr.push(F('<p>Next size: <code>' + v + '</code>. The heap has room (' + arr.length + ' of ' + k + '), so just push it.</p>', draw({}, 'heap has room')));
+          push(v);
+        } else if (v > arr[0]) {
+          fr.push(F('<p>Next size: <code>' + v + '</code>. The heap is full. <code>' + v + '</code> is <b>bigger</b> than the smallest of our top 3 (<code>' + arr[0] + '</code>), so <code>' + arr[0] + '</code> cannot be in the top 3 anymore. <code>replaceTop(' + v + ')</code>.</p>', draw({ [arr[0]]: 'bad' }, v + ' > ' + arr[0] + ': replace the top')));
+          var old = arr[0]; arr[0] = v;
+          fr.push(F('<p>The top is replaced by <code>' + v + '</code>. It may be too big for the top, so it sinks.</p>', draw({ [v]: 'hot' }, 'replaceTop(' + v + ')')));
+          siftDown(0);
+        } else {
+          fr.push(F('<p>Next size: <code>' + v + '</code>. The heap is full, and <code>' + v + '</code> is <b>smaller</b> than the smallest of our top 3 (<code>' + arr[0] + '</code>). It can never be in the top 3. <b>Ignore it.</b></p>', draw({}, v + ' < ' + arr[0] + ': ignore')));
+        }
+      });
+      stream = sizes.map(function (x) { return { v: x, c: 'dim' }; });
+      var res = arr.slice().sort(function (a, b) { return b - a; });
+      fr.push(F('<p>The heap holds <b>' + res.slice().reverse().join(', ') + '</b>: the biggest 3. Biggest first: <b>' + res.join(', ') + '</b>. We never sorted all the files. Each file cost at most O(log 3), so the total is <b>O(n log k)</b>.</p>', draw({ [arr[0]]: 'ok' }, 'answer: ' + res.join(', '))));
+      return fr;
+    }
+  });
+
+  /* ---------- Duplicates ---------- */
+  scenes.push({
+    id: 'dups', tag: 'Feature 3 · Space and duplicates', title: 'Finding exact copies', h: 440,
+    question: 'How does the app find copies, even renamed ones, without reading every file completely?',
+    speed: [['Group by size', 'O(n), reads no file'], ['First 64 KB fingerprint', 'reads at most 64 KB per file'], ['Whole-file fingerprint', 'only for big files that still match']],
+    code: ['features/spaceDuplicates.py: groupBySize, findDuplicates, DuplicateGroup', 'services/fileHash.py: partialHash, fullHash (SHA-256)', 'tests/testSpaceDuplicates.py', 'docs/09SpaceDuplicates.md'],
+    viva: [['Why group by size first?', 'Different sizes cannot be identical, and it needs no file reads.'], ['Why hash only the start first?', 'Most different files already differ in the first 64 KB.'], ['How is your hash map different from SHA-256?', 'Our hash map picks a bucket from a key. SHA-256 makes a long fingerprint of file content (from hashlib).']],
+    frames: function () {
+      var files = [
+        { n: 'photo.jpg', s: 4096, st: '3f9a', w: 'a3f1' }, { n: 'holiday_copy.jpg', s: 4096, st: '3f9a', w: 'a3f1' }, { n: 'scan.jpg', s: 4096, st: 'c04e', w: 'b277' },
+        { n: 'draft.pdf', s: 2048, st: '7d21', w: '41ac' }, { n: 'draft_v2.pdf', s: 2048, st: '7d21', w: '90d2' },
+        { n: 'movie.mp4', s: 8192, st: '9b0e', w: 'e71c' }, { n: 'movie_copy.mp4', s: 8192, st: '9b0e', w: 'e71c' },
+        { n: 'notes.txt', s: 1, st: '5c88', w: '5c88' }, { n: 'notes_old.txt', s: 1, st: '5c88', w: '5c88' },
+        { n: 'empty1.txt', s: 0 }, { n: 'empty2.txt', s: 0 }, { n: 'lonely.zip', s: 777, st: '0a12', w: '0a12' }
+      ];
+      var sizes = [4096, 2048, 8192, 1, 0, 777];
+      function kb(s) { return s === 0 ? '0 bytes' : s === 1 ? '1 KB' : s.toLocaleString('en-US') + ' KB'; }
+      function chip(f, x, y, cls, sub) { return B('df:' + f.n, x, y, 138, 46, f.n, cls, sub, { fs: 13, m: 1 }); }
+      function grid(cls, subFn) {
+        return files.map(function (f, i) { return chip(f, 30 + (i % 4) * 225, 56 + Math.floor(i / 4) * 66, (cls && cls(f)) || 'n', subFn ? subFn(f) : kb(f.s)); });
+      }
+      function cols(clsFn, subFn, heads) {
+        var it = [], counts = {};
+        files.forEach(function (f) {
+          var ci = sizes.indexOf(f.s); counts[ci] = (counts[ci] || 0);
+          it.push(chip(f, 14 + ci * 150, 78 + counts[ci] * 56, clsFn(f), subFn(f)));
+          counts[ci]++;
+        });
+        sizes.forEach(function (s, ci) { it.push(T('dh:' + ci, 83 + ci * 150, 62, kb(s), heads && heads[s] ? heads[s] : 'h', 'middle')); });
+        return it;
+      }
+      var fr = [];
+      fr.push(F('<p><b>12 files</b> from a messy folder. Some are exact copies, even with different names. Reading all of them completely would be slow, so we cut the work down in three steps. Each step only looks at the files that survived the one before.</p>', grid(null, function (f) { return kb(f.s); })));
+      fr.push(F('<p><b>Step 1: group by size.</b> <code>groupBySize</code> puts each file in a hash map: size → list of files. Two files of different sizes <b>cannot be identical</b>, and this step <b>reads no file at all</b>.</p>', cols(function () { return 'n'; }, function (f) { return ''; })));
+      fr.push(F('<p><b>Drop what cannot match.</b> <code>lonely.zip</code> is alone at its size, so it has no twin and is never read. The two empty files are skipped too: they are all "identical" and there is nothing to recover.</p>', cols(function (f) { return (f.s === 777 || f.s === 0) ? 'dim' : 'n'; }, function (f) { return f.s === 777 ? 'no twin' : f.s === 0 ? 'skipped' : ''; }, { 777: 'h', 0: 'h' })));
+      fr.push(F('<p><b>Step 2: fingerprint of the first 64 KB.</b> <code>partialHash</code> reads at most 64 KB of each remaining file and makes a short code (SHA-256). <code>scan.jpg</code> has a different start, so it is not a twin of anything. The others still match.</p><p class="why">Reading 64 KB of a 8 GB movie costs almost nothing.</p>', cols(function (f) { return (f.s === 777 || f.s === 0) ? 'dim' : (f.n === 'scan.jpg' ? 'bad' : 'hot'); }, function (f) { return f.s === 777 ? 'no twin' : f.s === 0 ? 'skipped' : 'start ' + f.st; })));
+      fr.push(F('<p><b>Shortcut.</b> The two <code>notes</code> files are only 1 KB. The first 64 KB already covered the <b>whole file</b>, so their fingerprints are already exact: they <b>are duplicates</b>. No third step is needed for small files.</p>', cols(function (f) { return (f.s === 777 || f.s === 0 || f.n === 'scan.jpg') ? 'dim' : (f.s === 1 ? 'ok' : 'hot'); }, function (f) { return f.s === 1 ? 'whole file ' + f.st : (f.s === 777 || f.s === 0 || f.n === 'scan.jpg') ? '' : 'start ' + f.st; })));
+      fr.push(F('<p><b>Step 3: fingerprint of the whole file.</b> <code>fullHash</code> runs only on the big files whose start matched, reading in 1 MB chunks. <code>photo.jpg</code> and <code>holiday_copy.jpg</code> match. <code>movie.mp4</code> and <code>movie_copy.mp4</code> match. But <code>draft.pdf</code> and <code>draft_v2.pdf</code> had the same start and <b>differ at the end</b>, so they are <b>not</b> duplicates.</p>', cols(function (f) { return (f.s === 777 || f.s === 0 || f.n === 'scan.jpg') ? 'dim' : (f.s === 2048 ? 'bad' : 'ok'); }, function (f) { return (f.s === 777 || f.s === 0 || f.n === 'scan.jpg') ? '' : f.s === 1 ? 'whole file ' + f.st : 'whole ' + f.w; })));
+      var groups = [['photo.jpg', 'holiday_copy.jpg'], ['movie.mp4', 'movie_copy.mp4'], ['notes.txt', 'notes_old.txt']], waste = [4096, 8192, 1];
+      var it = [];
+      groups.forEach(function (g, gi) {
+        it.push(T('dg:' + gi, 100 + gi * 280, 56, 'waste ' + kb(waste[gi]), 'h'));
+        g.forEach(function (n, j) { var f = files.filter(function (x) { return x.n === n; })[0]; it.push(chip(f, 30 + gi * 280, 78 + j * 56, 'ok', j === 0 ? 'keep one' : 'extra copy')); });
+      });
+      var rest = files.filter(function (f) { return !groups.some(function (g) { return g.indexOf(f.n) >= 0; }); });
+      it.push(T('dr', 30, 224, 'not duplicates (never reported):', 'mut'));
+      rest.forEach(function (f, i) { it.push(chip(f, 30 + (i % 4) * 225, 244 + Math.floor(i / 4) * 56, 'dim', kb(f.s))); });
+      it.push(T('dtot', 460, 400, 'you can recover ' + (waste[0] + waste[1] + waste[2]).toLocaleString('en-US') + ' KB by keeping one copy of each group', 'calc', 'middle'));
+      fr.push(F('<p><b>Result.</b> Three groups of exact copies, found without reading most of the data. <code>showRecoverableSpace</code> adds up the waste: size × (copies − 1) for each group. The biggest-waste group is listed first (a max-heap orders them).</p><p class="why">The feature only <b>reports</b>. It never deletes. Feature 8 (the Advisor) will always keep at least one copy of each group.</p>', it));
+      return fr;
+    }
+  });
+
+  /* ---------- Linked list ---------- */
+  scenes.push({
+    id: 'list', tag: 'Feature 4 · Recent files', title: 'Doubly linked list', h: 330,
+    question: 'How can a list remove an item from the middle without shifting everything?',
+    speed: [['addFront, addBack', 'O(1)'], ['removeNode (node in hand)', 'O(1)'], ['moveToFront', 'O(1)'], ['Find a value', 'O(n), so we pair it with a hash map']],
+    code: ['core/linkedList.py: addFront, addBack, removeNode, moveToFront, linkFront, linkBack, unlink', 'tests/testLinkedList.py', 'docs/02LinkedList.md'],
+    viva: [['Why doubly linked?', 'Removing a node we hold needs its previous neighbour, which only a doubly linked list has in O(1).'], ['Why keep a tail pointer?', 'So adding or removing at the end is O(1).'], ['What is the cost of finding a value?', 'O(n). That is why the list is always paired with a hash map.']],
+    frames: function () {
+      var X = function (i) { return 100 + i * 165; };
+      function draw(vals, o) {
+        o = o || {};
+        var it = [], n = vals.length;
+        vals.forEach(function (v, i) {
+          it.push(B('n:' + v, X(i), 140, 130, 56, v, (o.hot && o.hot[v]) || 'a', 'prev | next', Object.assign({ fs: 17 }, MONO)));
+        });
+        if (o.float) it.push(B('n:' + o.float.v, o.float.x, 30, 130, 56, o.float.v, 'hot', 'unlinked', Object.assign({ fs: 17 }, MONO)));
+        for (var i = 0; i < n - 1; i++) {
+          var a = vals[i], b = vals[i + 1], dim = o.dim && (o.dim.indexOf(a) >= 0 || o.dim.indexOf(b) >= 0) ? 'dim' : '';
+          it.push(L('nx:' + a, X(i) + 130, 158, X(i + 1), 158, dim, true));
+          it.push(L('pv:' + b, X(i + 1), 180, X(i) + 130, 180, dim, true));
+        }
+        if (n) {
+          it.push(T('hd', X(0) + 65, 124, 'head', 'h', 'middle'));
+          it.push(T('tl', X(n - 1) + 65, 220, 'tail', 'h', 'middle'));
+        } else it.push(T('hd0', 460, 160, 'head = None   tail = None   size = 0', 'calc', 'middle'));
+        if (o.bypass) {
+          var xa = X(vals.indexOf(o.bypass[0])) + 65, xc = X(vals.indexOf(o.bypass[1])) + 65;
+          it.push(P('by1', 'M ' + xa + ' 140 V 112 H ' + xc + ' V 138', 'hot', true));
+          it.push(P('by2', 'M ' + xc + ' 198 V 250 H ' + xa + ' V 200', 'hot', true));
+        }
+        it.push(T('sz', 880, 300, 'size = ' + (n + (o.float ? 0 : 0)), 'mut', 'end'));
+        return it;
+      }
+      var fr = [], v = [];
+      fr.push(F('<p>A <b>doubly linked list</b> is a chain of nodes. Each node has a <code>value</code>, a <code>prev</code> pointer (the node before) and a <code>next</code> pointer (the node after). The list keeps <code>head</code> (first), <code>tail</code> (last) and <code>size</code>.</p>', draw([])));
+      v = ['A']; fr.push(F('<p><code>addBack("A")</code>: make a node. The list was empty, so the new node is <b>both head and tail</b>.</p>', draw(v, { hot: { A: 'hot' } })));
+      v = ['A', 'B']; fr.push(F('<p><code>addBack("B")</code>: <code>B.prev = A</code>, <code>A.next = B</code>, and the tail moves to B. No other node is touched. <b>O(1)</b>.</p>', draw(v, { hot: { B: 'hot' } })));
+      v = ['A', 'B', 'C']; fr.push(F('<p><code>addBack("C")</code>: same again. Arrows go both ways: that is what "doubly" means.</p>', draw(v, { hot: { C: 'hot' } })));
+      v = ['X', 'A', 'B', 'C']; fr.push(F('<p><code>addFront("X")</code>: <code>X.next = A</code>, <code>A.prev = X</code>, and the head moves to X. The other nodes do not move in memory; only pointers change.</p>', draw(v, { hot: { X: 'hot' } })));
+      fr.push(F('<p><code>removeNode(B)</code>, part 1. We hold node B, and B already knows its neighbours: <code>B.prev = A</code> and <code>B.next = C</code>. So we only need two changes: <b><code>A.next = C</code></b> and <b><code>C.prev = A</code></b> (the amber arrows). <b>No searching.</b></p>', draw(v, { hot: { B: 'bad' }, bypass: ['A', 'C'], dim: ['B'] })));
+      v = ['X', 'A', 'C']; fr.push(F('<p>Part 2. B is cut out and its neighbours are joined. The cost does not depend on how long the list is: <b>O(1)</b>. In a Python list every later item would have to shift.</p>', draw(v, { hot: { A: 'hot', C: 'hot' } })));
+      fr.push(F('<p><code>moveToFront(C)</code>, part 1: <b>unlink</b> C. Its neighbour A becomes the tail, because C was the last node.</p>', draw(['X', 'A'], { float: { v: 'C', x: X(2) } })));
+      v = ['C', 'X', 'A']; fr.push(F('<p>Part 2: <b>link C at the front</b>: <code>C.next = X</code>, <code>X.prev = C</code>, head = C. This is exactly what the recent-files cache does each time you open a file again.</p>', draw(v, { hot: { C: 'hot' } })));
+      return fr;
+    }
+  });
+
+  /* ---------- LRU ---------- */
+  scenes.push({
+    id: 'lru', tag: 'Feature 4 · Recent files', title: 'LRU cache: recent files', h: 420,
+    question: 'How does the recent-files panel keep the newest first and drop the oldest, in O(1)?',
+    speed: [['access (open a file)', 'O(1)'], ['remove a deleted file', 'O(1)'], ['evictLeastRecent', 'O(1)'], ['Show all', 'O(n)']],
+    code: ['core/lruCache.py: access, get, peek, remove, evictLeastRecent', 'features/recentFiles.py: openFile, getRecentFiles', 'tests/testLruCache.py, tests/testRecentFiles.py', 'docs/10RecentFiles.md'],
+    viva: [['Why an LRU cache for ten files?', 'The gain is small at ten, but the design stays O(1) with thousands.'], ['Why a list and a hash map together?', 'The list keeps the order, the map finds the entry at once. Either alone makes some operation O(n).'], ['What does "evict" delete?', 'Only the entry in the panel, never the file.']],
+    frames: function () {
+      var CAP = 3, X = function (i) { return 60 + i * 215; };
+      function draw(order, mapKeys, o) {
+        o = o || {};
+        var it = [
+          T('l1', 40, 80, 'doubly linked list: the order', 'mut'), T('l2', 40, 282, 'hash map: key → node, so we never walk the list', 'mut'),
+          T('lsz', 880, 80, 'size ' + (o.size !== undefined ? o.size : order.length) + ' / capacity ' + CAP, o.size > CAP ? 'bad' : 'mut', 'end')
+        ];
+        order.forEach(function (k, i) {
+          it.push(B('ln:' + k, X(i), 108, 150, 56, k, (o.node && o.node[k]) || 'a', '', Object.assign({ fs: 17 }, MONO)));
+          if (i < order.length - 1) {
+            it.push(L('lnx:' + k, X(i) + 150, 124, X(i + 1), 124, '', true));
+            it.push(L('lpv:' + order[i + 1], X(i + 1), 148, X(i) + 150, 148, '', true));
+          }
+        });
+        if (order.length) {
+          it.push(T('lh', X(0) + 75, 100, 'newest (head)', 'h', 'middle'));
+          it.push(T('lt', X(order.length - 1) + 75, 190, 'oldest (tail)', 'h', 'middle'));
+        }
+        mapKeys.forEach(function (k, j) {
+          var mx = 60 + j * 150, ni = order.indexOf(k);
+          it.push(B('mb:' + k, mx, 318, 110, 42, k, (o.map && o.map[k]) || 'n', '', Object.assign({ fs: 16 }, MONO)));
+          if (ni >= 0) it.push(L('mp:' + k, mx + 55, 318, X(ni) + 75, 164, (o.map && o.map[k] === 'hot') ? 'hot' : 'a', true));
+        });
+        return it;
+      }
+      var fr = [], order = [], map = [];
+      fr.push(F('<p>The panel can hold <b>3</b> files. Two structures work together. The <b>linked list</b> keeps the order: newest at the head, oldest at the tail. The <b>hash map</b> finds any file\'s node at once. Open files <code>A</code>, <code>B</code>, <code>C</code>, then <code>A</code> again, then <code>D</code>.</p>', draw(order, map)));
+      ['A', 'B', 'C'].forEach(function (k) {
+        order = [k].concat(order); map = map.concat([k]);
+        fr.push(F('<p><code>access("' + k + '")</code>: ' + k + ' is not in the map, so <code>addFront</code> makes a node at the head, and the map gets <code>' + k + ' → node</code>.</p>', draw(order, map, { node: { [k]: 'hot' }, map: { [k]: 'hot' } })));
+      });
+      fr.push(F('<p><code>access("A")</code> again: the hash map <b>finds A\'s node immediately</b>, with no walking through the list. A is already in the cache.</p>', draw(order, map, { node: { A: 'hot' }, map: { A: 'hot' } })));
+      order = ['A', 'C', 'B'];
+      fr.push(F('<p><code>moveToFront(node)</code>: A is unlinked and linked at the head. It is now the newest. <b>B</b> is now the oldest, because it has gone unused the longest.</p>', draw(order, map, { node: { A: 'hot' }, map: { A: 'hot' } })));
+      order = ['D', 'A', 'C', 'B']; map = map.concat(['D']);
+      fr.push(F('<p><code>access("D")</code>: D is new, so it goes at the front. Now the size is <b>4</b>, above the capacity of 3. The cache must <b>evict</b> the oldest entry: the tail, <b>B</b>.</p>', draw(order, map, { size: 4, node: { D: 'hot', B: 'bad' }, map: { D: 'hot', B: 'bad' } })));
+      order = ['D', 'A', 'C']; map = ['A', 'C', 'D'];
+      fr.push(F('<p><code>evictLeastRecent()</code>: <code>removeBack()</code> drops B from the list, and B is removed from the map too. <b>Only the panel entry disappears. The file B itself is safe on the disk.</b></p>', draw(order, map, { size: 3, node: { D: 'a' } })));
+      fr.push(F('<p>Now the user <b>deletes file C</b> with Feature 5. The delete hook calls <code>remove("C")</code>. The map finds C\'s node, and <code>removeNode</code> cuts it out of the <b>middle</b> in O(1).</p>', draw(order, map, { node: { C: 'bad' }, map: { C: 'bad' } })));
+      order = ['D', 'A']; map = ['A', 'D'];
+      fr.push(F('<p>C is gone from the panel. This is why the list must be <b>doubly</b> linked and the map must hold the node itself: without them, finding and removing C would take O(n).</p>', draw(order, map, { node: { D: 'a', A: 'a' } })));
+      return fr;
+    }
+  });
+
+  /* ---------- Keeping in sync ---------- */
+  scenes.push({
+    id: 'sync', tag: 'Whole app', title: 'Keeping everything in sync', h: 430,
+    question: 'What goes wrong if a delete or rename forgets to tell the indexes?',
+    speed: [['onRemoved', 'O(log n) per file for the AVL tree, O(1) for the others'], ['onRenamed', 'remove the old name, add the new one']],
+    code: ['services/appState.py: onAdded, onRemoved, onRenamed, onMoved', 'features/search.py, features/recentFiles.py read the indexes', 'tests/testSearch.py, tests/testRecentFiles.py', 'docs/07Search.md, docs/10RecentFiles.md'],
+    viva: [['What keeps search correct after a delete?', 'Every change calls one hook, and the hook updates the AVL tree, the hash map and the recent files.'], ['Why key the recent panel by id(node)?', 'The id does not change when a file is renamed or moved, so the entry keeps its place.']],
+    frames: function () {
+      var cols = [{ x: 14, t: 'tree (the truth)', s: 'what is on disk' }, { x: 240, t: 'nameIndex', s: 'AVL tree' }, { x: 466, t: 'extMap', s: 'hash map' }, { x: 692, t: 'recent', s: 'LRU cache' }];
+      function draw(banner, state, msg, msgCls) {
+        var it = [T('sy:b', 460, 28, banner, 'h', 'middle')];
+        ['tr', 'ni', 'ex', 're'].forEach(function (p, ci) {
+          var c = cols[ci];
+          it.push(B('sp:' + p, c.x, 48, 214, 250, '', 'frame'));
+          it.push(T('st:' + p, c.x + 107, 74, c.t, 'h', 'middle'));
+          it.push(T('ss:' + p, c.x + 107, 92, c.s, 'mut', 'middle'));
+          (state[p] || []).forEach(function (e, i) { it.push(B(p + ':' + e.id, c.x + 10, 106 + i * 46, 194, 38, e.t, e.c || 'a', '', { m: 1, fs: 13 })); });
+        });
+        it.push(T('sy:m', 460, 340, msg, msgCls || 'calc', 'middle'));
+        return it;
+      }
+      var S = {
+        tr: [{ id: 'r', t: 'report.pdf' }, { id: 'rf', t: 'report_final.pdf' }, { id: 'p', t: 'photo.jpg' }],
+        ni: [{ id: 'p', t: 'photo.jpg' }, { id: 'r', t: 'report.pdf' }, { id: 'rf', t: 'report_final.pdf' }],
+        ex: [{ id: 'p', t: '.jpg: photo.jpg' }, { id: 'r', t: '.pdf: report.pdf' }, { id: 'rf', t: '.pdf: report_final.pdf' }],
+        re: [{ id: 'rf', t: 'report_final.pdf' }, { id: 'p', t: 'photo.jpg' }]
+      };
+      function copy(s) { var o = {}; Object.keys(s).forEach(function (k) { o[k] = s[k].map(function (e) { return Object.assign({}, e); }); }); return o; }
+      function mark(s, ids, cls) { ['ni', 'ex', 're'].forEach(function (p) { s[p].forEach(function (e) { if (ids.indexOf(e.id) >= 0) e.c = cls; else if (!e.keep) e.c = 'a'; }); }); }
+      var fr = [], s = copy(S);
+      fr.push(F('<p>The tree is the truth. The other three structures are <b>copies of information</b> built from it, so search and the recent panel are fast. They are only correct if they are updated after every change. Right now all four agree.</p>', draw('after the scan: everything agrees', s, 'search "rep" → report.pdf, report_final.pdf', 'ok')));
+      // delete
+      s = copy(S); s.tr = s.tr.filter(function (e) { return e.id !== 'rf'; }); mark(s, ['rf'], 'bad');
+      fr.push(F('<p><b>What if a hook is forgotten?</b> Feature 5 deletes <code>report_final.pdf</code>. The tree is right, but nobody told the indexes. They still list the deleted file.</p><p class="why">Search would show a file that is gone, and clicking it would fail.</p>', draw('Feature 5 deleted report_final.pdf, but no hook was called', s, 'search "rep" → report.pdf, report_final.pdf  ← a ghost file!', 'bad')));
+      s = copy(s); s.ni = s.ni.filter(function (e) { return e.id !== 'rf'; }); mark(s, ['rf'], 'bad'); s.ni.forEach(function (e) { e.c = 'ok'; });
+      fr.push(F('<p><b>The fix: <code>onRemoved(node)</code>.</b> Step 1: <code>nameIndex.remove("report_final.pdf", node)</code>. The AVL tree drops the name.</p>', draw('onRemoved: step 1 of 3', s, 'search "rep" is now right, but two copies are still stale', 'hot')));
+      s = copy(s); s.ex = s.ex.filter(function (e) { return e.id !== 'rf'; }); mark(s, ['rf'], 'bad'); s.ex.forEach(function (e) { e.c = 'ok'; });
+      fr.push(F('<p>Step 2: the hash map removes the file from its extension list. A type search for <code>.pdf</code> no longer returns it.</p>', draw('onRemoved: step 2 of 3', s, 'type filter ".pdf" is now right', 'hot')));
+      s = copy(s); s.re = s.re.filter(function (e) { return e.id !== 'rf'; }); s.re.forEach(function (e) { e.c = 'ok'; });
+      fr.push(F('<p>Step 3: <code>recent.remove(id(node))</code> takes it out of the recent panel, from the middle if needed, in O(1). Finally the folder sizes are recalculated.</p>', draw('onRemoved: step 3 of 3', s, 'all four agree again', 'ok')));
+      s = copy(s); ['ni', 'ex', 're'].forEach(function (p) { s[p].forEach(function (e) { e.c = 'a'; }); });
+      fr.push(F('<p>Search for <code>rep</code> now returns only <code>report.pdf</code>. Every change must end with its hook: <code>onAdded</code>, <code>onRemoved</code>, <code>onRenamed</code> or <code>onMoved</code>.</p>', draw('everything agrees again', s, 'search "rep" → report.pdf', 'ok')));
+      // rename
+      var base = copy(s);
+      s = copy(base); s.tr.forEach(function (e) { if (e.id === 'p') e.t = 'holiday.png'; }); mark(s, ['p'], 'bad');
+      fr.push(F('<p><b>A rename.</b> Feature 5 renames <code>photo.jpg</code> to <code>holiday.png</code>. The tree node\'s <code>name</code> changed, but the indexes still use the old name.</p>', draw('Feature 5 renamed photo.jpg to holiday.png', s, 'search "hol" → nothing found  ← the file is missing!', 'bad')));
+      s = copy(s); s.ni = [{ id: 'p', t: 'holiday.png', c: 'ok' }, { id: 'r', t: 'report.pdf' }];
+      fr.push(F('<p><code>onRenamed(node, "photo.jpg")</code>, step 1: the AVL tree removes the <b>old</b> name and inserts the <b>new</b> name. The new key sorts first, so it appears at the top.</p>', draw('onRenamed: step 1 of 3', s, 'search "hol" → holiday.png', 'hot')));
+      s = copy(s); s.ex = [{ id: 'r', t: '.pdf: report.pdf' }, { id: 'p', t: '.png: holiday.png', c: 'ok' }];
+      fr.push(F('<p>Step 2: the file leaves the <code>.jpg</code> list and joins <code>.png</code>, because the extension changed too.</p>', draw('onRenamed: step 2 of 3', s, 'type filter ".png" → holiday.png', 'hot')));
+      s = copy(s); s.re = [{ id: 'p', t: 'holiday.png', c: 'ok' }];
+      fr.push(F('<p>Step 3: the recent panel needs no change. Entries are keyed by <code>id(node)</code>, which stays the same through a rename or a move. The entry keeps its <b>place</b> and simply shows the <b>new name</b>.</p>', draw('onRenamed: step 3 of 3', s, 'all four agree again', 'ok')));
+      return fr;
+    }
+  });
+
+  /* ============================================================
+     4. Page logic: navigation, controls, autoplay
+     ============================================================ */
+  var groups = [
+    ['Start here', ['overview']],
+    ['Feature 1 · Folder explorer', ['tree', 'stack']],
+    ['Feature 2 · Smart search', ['hash', 'ext', 'avl', 'prefix']],
+    ['Feature 3 · Space and duplicates', ['heap', 'dups']],
+    ['Feature 4 · Recent files', ['list', 'lru']],
+    ['Whole app', ['sync']]
+  ];
+  var byId = {}; scenes.forEach(function (s) { byId[s.id] = s; });
+  var nav = document.getElementById('nav');
+  groups.forEach(function (g) {
+    var h = document.createElement('h3'); h.textContent = g[0]; nav.appendChild(h);
+    g[1].forEach(function (id) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = byId[id].title; b.dataset.id = id;
+      b.addEventListener('click', function () { selectScene(id, true); });
+      nav.appendChild(b);
+    });
+  });
+
+  var cur = null, frames = [], fi = 0, timer = null, playing = false;
+  var elTag = document.getElementById('tag'), elTitle = document.getElementById('title'), elQ = document.getElementById('question');
+  var elCap = document.getElementById('caption'), elStep = document.getElementById('stepno'), elSlider = document.getElementById('slider');
+  var bPrev = document.getElementById('bPrev'), bNext = document.getElementById('bNext'), bPlay = document.getElementById('bPlay'), bRestart = document.getElementById('bRestart');
+  var elSpeed = document.getElementById('speed');
+
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  function fillFacts(s) {
+    var a = document.getElementById('fSpeed'); a.innerHTML = '';
+    s.speed.forEach(function (r) { var li = document.createElement('li'); li.innerHTML = '<b>' + esc(r[0]) + '</b>: ' + esc(r[1]); a.appendChild(li); });
+    var c = document.getElementById('fCode'); c.innerHTML = '';
+    s.code.forEach(function (r) { var li = document.createElement('li'); li.innerHTML = '<code>' + esc(r) + '</code>'; c.appendChild(li); });
+    var v = document.getElementById('fViva'); v.innerHTML = '';
+    s.viva.forEach(function (r) { var d = document.createElement('div'); d.className = 'qa'; d.innerHTML = '<b>' + esc(r[0]) + '</b>' + esc(r[1]); v.appendChild(d); });
+  }
+
+  function stop() { playing = false; clearTimeout(timer); bPlay.textContent = (fi >= frames.length - 1 && frames.length > 1) ? 'Replay' : 'Play'; }
+  function show(i, instant) {
+    fi = Math.max(0, Math.min(frames.length - 1, i));
+    var f = frames[fi];
+    render(f.items, instant);
+    elCap.innerHTML = f.text + (f.why ? '<p class="why">' + f.why + '</p>' : '');
+    elStep.textContent = 'Step ' + (fi + 1) + ' of ' + frames.length;
+    elSlider.max = frames.length - 1; elSlider.value = fi;
+    bPrev.disabled = fi === 0; bNext.disabled = fi >= frames.length - 1;
+    if (!playing) bPlay.textContent = (fi >= frames.length - 1 && frames.length > 1) ? 'Replay' : 'Play';
+  }
+  function tick() {
+    if (!playing) return;
+    if (fi >= frames.length - 1) { stop(); return; }
+    show(fi + 1);
+    if (fi >= frames.length - 1) { stop(); return; }
+    timer = setTimeout(tick, +elSpeed.value);
+  }
+  function play() {
+    if (fi >= frames.length - 1) show(0);
+    playing = true; bPlay.textContent = 'Pause';
+    timer = setTimeout(tick, +elSpeed.value * 0.6);
+  }
+  function selectScene(id, pushHash) {
+    stop();
+    cur = byId[id]; frames = cur.frames(); fi = 0;
+    elTag.textContent = cur.tag; elTitle.textContent = cur.title; elQ.textContent = cur.question;
+    svg.setAttribute('viewBox', '0 0 920 ' + cur.h);
+    document.title = cur.title + ' · Smart File Manager visual guide';
+    fillFacts(cur);
+    clearStage();
+    nav.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-current', b.dataset.id === id ? 'true' : 'false'); });
+    show(0, true);
+    if (pushHash && location.hash !== '#' + id) location.hash = id;
+  }
+
+  bPlay.addEventListener('click', function () { if (playing) stop(); else play(); });
+  bNext.addEventListener('click', function () { stop(); show(fi + 1); });
+  bPrev.addEventListener('click', function () { stop(); show(fi - 1); });
+  bRestart.addEventListener('click', function () { stop(); show(0); });
+  elSlider.addEventListener('input', function () { stop(); show(+elSlider.value); });
+  document.addEventListener('keydown', function (e) {
+    var t = e.target && e.target.tagName;
+    if (t === 'SELECT' || t === 'INPUT') return;
+    if (e.key === 'ArrowRight') { stop(); show(fi + 1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft') { stop(); show(fi - 1); e.preventDefault(); }
+    else if (e.key === ' ' && t !== 'BUTTON') { if (playing) stop(); else play(); e.preventDefault(); }
+  });
+  window.addEventListener('hashchange', function () {
+    var id = location.hash.replace('#', '');
+    if (byId[id] && (!cur || cur.id !== id)) selectScene(id, false);
+  });
+
+  window.__guide = { scenes: scenes, helpers: { B: B, L: L, T: T, P: P, F: F } };
+  var start = location.hash.replace('#', '');
+  selectScene(byId[start] ? start : 'overview', false);
+})();
+</script>
+</body>
+</html>

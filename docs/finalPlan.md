@@ -96,10 +96,11 @@ Project-3/
 │   ├── quickSort.py
 │   ├── radixSort.py
 │   ├── simpleSorts.py        # bubble, insertion, selection
-│   ├── graphAlgorithms.py    # BFS, DFS, topological sort, SCC
-│   └── fileHash.py           # partial and full SHA-256 helpers
+│   ├── fileNames.py           # file extension helpers
+│   └── graphAlgorithms.py    # BFS, DFS, topological sort, SCC
 ├── services/                  # the only place os, shutil, json are used
 │   ├── fileSystem.py         # scan, move, rename, delete
+│   ├── fileHash.py           # partial and full SHA-256 (uses hashlib)
 │   ├── storage.py             # JSON save and load of bin and history
 │   └── appState.py           # holds tree, indexes, recent files, syncAfterChange
 ├── features/                  # the eight features, backend logic only
@@ -133,9 +134,9 @@ Uswa must be able to use these without changing their insides.
 - **Queue:** `enqueue(x)`, `dequeue()`, `peek()`, `size`, `isEmpty()`
 - **TreeNode:** `name`, `isFolder`, `size`, `modified`, `parent`, `children`; `addChild(node)`, `removeChild(node)`, `findChild(name)`, `path()`
 - **AVLTree:** `insert(key, value)`, `remove(key, value)`, `find(key)` (returns a list), `prefixSearch(prefix)` (returns a list), `size`. One key can hold many values, because two folders may contain the same file name.
-- **LRUCache(capacity):** `access(key, value)`, `getAll()` (newest first), `remove(key)`, `size`
+- **LRUCache(capacity):** `access(key, value)` (returns the dropped key or None), `get(key)`, `peek(key)`, `contains(key)`, `remove(key)`, `evictLeastRecent()`, `getAll()` (newest first), `keys()`, `size`
 - **Graph:** `addNode(f)`, `addEdge(a, b)` ("a uses b"), `removeNode(f)`, `hasNode(f)`, `nodes()`, `uses(f)`, `usedBy(f)`
-- **AppState:** `tree`, `nameIndex` (AVL), `extMap` (HashMap), `recent` (LRU). `onAdded(node)`, `onRemoved(node)`, `onRenamed(node, oldName)`, `onMoved(node, oldParent)`.
+- **AppState:** `explorer` (holds the tree as `explorer.root`), `nameIndex` (AVL), `extMap` (HashMap), `recent` (LRU, keyed by `id(node)`). `scan(path)` builds everything, and `rescan()` rebuilds it, keeping the recent panel. `onAdded(node)`, `onRemoved(node)`, `onRenamed(node, oldName)`, `onMoved(node, oldParent)`.
 
 ---
 
@@ -161,7 +162,7 @@ Uswa must be able to use these without changing their insides.
 
 ### Feature 4: Recent files (Ayesha)
 - **Structures:** LRU = doubly linked list + hash map. O(1).
-- **Functions:** `openFile(name)`, `getRecentFiles()`, `evictLeastRecent()`, `remove(name)`.
+- **Functions:** `openFile(state, node, opener)`, `getRecentFiles(state)`, `evictLeastRecent(state)`, `removeFromRecent(state, node)`.
 - **Done when:** the order is always right, the limit is respected, and a deleted file disappears from the panel.
 
 ### Feature 5: Safe delete (Uswa)
@@ -332,7 +333,7 @@ Tick a box only when the "Done when" line is true.
 | Tree + Feature 1 | Ayesha | [ ] | [ ] | [ ] |
 | AVL tree + Feature 2 | Ayesha | [ ] | [ ] | [ ] |
 | Heap + Feature 3 | Ayesha | [ ] | [ ] | [ ] |
-| LRU + Feature 4 | Ayesha | [ ] | [ ] | [ ] |
+| LRU + Feature 4 | Ayesha | [x] | [x] | [ ] |
 | Queue | Uswa | [ ] | [ ] | [ ] |
 | Feature 5 Safe delete | Uswa | [ ] | [ ] | [ ] |
 | Sorts | Uswa | [ ] | [ ] | [ ] |

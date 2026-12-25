@@ -1,6 +1,6 @@
-# Hash map: labelled lockers. Give a key, jump almost straight to its locker.
-# We use chaining: each locker (bucket) holds a small list of entries, so two keys
-# that land in the same locker can live together.
+# Hash map: labelled buckets. Give a key, jump almost straight to its bucket.
+# We use chaining: each bucket (bucket) holds a small list of entries, so two keys
+# that land in the same bucket can live together.
 # Keys must be strings or whole numbers.
 
 
@@ -33,7 +33,7 @@ class HashMap:
         raise TypeError("keys must be strings or whole numbers")
 
     def indexFor(self, key):
-        # Which locker this key belongs in
+        # Which bucket this key belongs in
         return self.hashKey(key) % self.capacity
 
     # ---------------- adding and changing ----------------
@@ -119,7 +119,7 @@ class HashMap:
         return buckets
 
     def resize(self):
-        # Double the lockers and place every entry again. O(n), but rare
+        # Double the buckets and place every entry again. O(n), but rare
         oldBuckets = self.buckets
         self.capacity = self.capacity * 2
         self.buckets = self.makeBuckets(self.capacity)
