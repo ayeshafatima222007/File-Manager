@@ -23,6 +23,7 @@ disk --(os.scandir)--> services/fileSystem.py --> TreeNode tree --> features/exp
 | `scanFolder(path)` | scan, run `calculateFolderSize`, show the root, clear Back and Forward |
 | `rescan()` | scan the same folder again (the Rescan button) |
 | `refreshSizes()` | recalculate sizes after files are moved or deleted |
+| `forgetFolder(removed)` | take a deleted folder out of Back and Forward (called by `AppState.onRemoved`) |
 | `openFolder(name)` | go into a folder. Returns `False` if it is missing or is a file |
 | `goBack()` / `goForward()` | move along the history. Return `False` if there is nowhere to go |
 | `canGoBack()` / `canGoForward()` | for enabling or greying the buttons |
@@ -38,6 +39,10 @@ Forward:          back = [root]            forward = [deep]         current = do
 open "empty":     back = [root, docs]      forward = []             current = empty   <- forward cleared
 ```
 Opening a new folder clears Forward, because the old forward path no longer makes sense. This is how a browser behaves.
+
+**When a folder is deleted**, `forgetFolder` takes it, and every folder inside it, out of both stacks. To test "inside" it walks up through `parent`.
+If the folder on screen was deleted, we go to the most recent folder left in Back, or to the root if there is none.
+Repeats are dropped too, so a click on Back always shows a different folder. Cost: O(h * depth) for h folders in the history.
 
 ## Costs
 | Operation | Speed |

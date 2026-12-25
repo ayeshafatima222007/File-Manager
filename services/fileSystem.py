@@ -10,9 +10,10 @@ from core.tree import TreeNode
 
 
 def cleanPath(path):
-    # Full path with forward slashes, no trailing slash
+    # Full path with forward slashes, no trailing slash.
+    # A drive root keeps it ("C:/"), because "C:" means the current folder on that drive
     full = os.path.abspath(path).replace("\\", "/")
-    if len(full) > 1 and full.endswith("/"):
+    if len(full) > 1 and full.endswith("/") and not full.endswith(":/"):
         full = full[:len(full) - 1]
     return full
 
@@ -46,9 +47,10 @@ def fillFolder(node, realPath, skipped):
     except OSError as error:
         skipped.append((realPath, "cannot open folder: " + str(error)))
         return
+    prefix = realPath if realPath.endswith("/") else realPath + "/"
     with entries:
         for entry in entries:
-            childPath = realPath + "/" + entry.name
+            childPath = prefix + entry.name
             try:
                 if isLink(entry):
                     skipped.append((childPath, "shortcut not followed"))

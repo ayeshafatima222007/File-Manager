@@ -48,7 +48,7 @@ class TreeNode:
         i = len(parts) - 1
         while i >= 0:
             result = result + parts[i]
-            if i > 0:
+            if i > 0 and not result.endswith("/"):     # a drive root is "C:/" already
                 result = result + "/"
             i -= 1
         return result

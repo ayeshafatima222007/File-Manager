@@ -74,6 +74,7 @@ class AppState:
         for n in collectNodes(node):
             self.unindexNode(n, n.name)
             self.recent.remove(id(n))                # a deleted file leaves the panel
+        self.explorer.forgetFolder(node)             # Back and Forward must not open it
         self.explorer.refreshSizes()
 
     def onRenamed(self, node, oldName):

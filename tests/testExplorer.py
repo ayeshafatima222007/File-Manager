@@ -2,9 +2,11 @@ import os
 import pytest
 
 from algorithms.treeTraversal import collectFiles, countNodes
+from core.tree import TreeNode
 from features.explorer import Explorer, formatSize
 from services import fileSystem
-from services.fileSystem import scanFolder
+from services.appState import AppState
+from services.fileSystem import cleanPath, fillFolder, scanFolder
 
 
 def makeFile(folder, name, size):
@@ -109,6 +111,31 @@ def testRescanSeesNewFile(sample):
     assert e.root.findChild("new.bin") is not None
 
 
+@pytest.mark.skipif(os.name != "nt", reason="drive letters exist only on Windows")
+def testCleanPathKeepsTheSlashOfADriveRoot():
+    assert cleanPath("C:\\") == "C:/"
+    assert cleanPath("C:/") == "C:/"
+    assert cleanPath("C:\\data\\") == "C:/data"
+
+
+def testScanBelowARootEndingInSlashHasNoDoubleSlash(sample, monkeypatch):
+    # A drive root ends in "/". A normal folder with "/" added stands in for it here
+    realScandir = os.scandir
+    opened = []
+
+    def recordingScandir(path):
+        opened.append(path)
+        return realScandir(path)
+
+    monkeypatch.setattr(fileSystem.os, "scandir", recordingScandir)
+    base = cleanPath(str(sample))
+    root = TreeNode(base + "/", isFolder=True)
+    fillFolder(root, base + "/", [])
+    assert base + "/docs" in opened
+    assert base + "/docs/deep" in opened
+    assert root.findChild("docs").findChild("b.pdf").path() == base + "/docs/b.pdf"
+
+
 # ---------------- back and forward ----------------
 def testOpenFolderAndBackForward(sample):
     e = Explorer()
@@ -172,6 +199,133 @@ def testRefreshSizesAfterRemovingANode(sample):
     e.root.removeChild(docs)
     e.refreshSizes()
     assert e.root.size == 5
+
+
+# ---------------- deleting folders in the history ----------------
+@pytest.fixture
+def state(sample):
+    s = AppState()
+    s.scan(str(sample))
+    return s
+
+
+def deleteNode(state, node):
+    # What a delete does to the tree, followed by its hook
+    node.parent.removeChild(node)
+    state.onRemoved(node)
+
+
+def jumpTo(e, folder):
+    # Go straight to any folder, like a click on a search result would
+    e.back.push(e.current)
+    e.forward.clear()
+    e.current = folder
+
+
+def testDeletedFolderLeavesForward(state):
+    e = state.explorer
+    e.openFolder("docs")
+    e.openFolder("deep")
+    e.goBack()
+    e.goBack()
+    deleteNode(state, e.root.findChild("docs"))       # deep is inside it
+    assert e.current is e.root
+    assert not e.canGoForward()
+    assert not e.goForward()
+
+
+def testForwardKeepsFoldersThatStillExist(state):
+    e = state.explorer
+    docs = e.root.findChild("docs")
+    e.openFolder("docs")
+    e.openFolder("deep")
+    e.goBack()
+    e.goBack()
+    deleteNode(state, docs.findChild("deep"))
+    assert e.goForward() and e.current is docs
+    assert not e.canGoForward()
+
+
+def testDeletedFolderLeavesBack(state):
+    e = state.explorer
+    docs = e.root.findChild("docs")
+    empty = e.root.findChild("empty")
+    e.openFolder("docs")
+    e.openFolder("deep")
+    jumpTo(e, empty)                                  # back = root, docs, deep
+    deleteNode(state, docs)
+    assert e.current is empty
+    assert e.back.itemsTopFirst() == [e.root]
+    assert e.goBack() and e.current is e.root
+    assert not e.canGoBack()
+
+
+def testDeletingTheCurrentFolderGoesBack(state):
+    e = state.explorer
+    docs = e.root.findChild("docs")
+    e.openFolder("docs")
+    e.openFolder("deep")
+    deleteNode(state, e.current)
+    assert e.current is docs
+    assert e.back.itemsTopFirst() == [e.root]
+    assert not e.canGoForward()
+
+
+def testDeletingTheParentOfTheCurrentFolder(state):
+    e = state.explorer
+    e.openFolder("docs")
+    e.openFolder("deep")
+    deleteNode(state, e.root.findChild("docs"))
+    assert e.current is e.root
+    assert not e.canGoBack() and not e.canGoForward()
+
+
+def testDeletingTheCurrentFolderWithEmptyBackGoesToRoot(state):
+    e = state.explorer
+    e.current = e.root.findChild("docs")
+    deleteNode(state, e.current)
+    assert e.current is e.root
+
+
+def testNoRepeatsAreLeftAfterADelete(state):
+    e = state.explorer
+    docs = e.root.findChild("docs")
+    empty = e.root.findChild("empty")
+    # back = root, empty, docs, empty and docs is shown
+    jumpTo(e, empty)
+    jumpTo(e, docs)
+    jumpTo(e, empty)
+    jumpTo(e, docs)
+    deleteNode(state, docs)
+    assert e.current is empty
+    assert e.back.itemsTopFirst() == [e.root]
+    assert e.goBack() and e.current is e.root
+
+
+def testTopOfForwardIsNotTheCurrentFolder(state):
+    e = state.explorer
+    docs = e.root.findChild("docs")
+    empty = e.root.findChild("empty")
+    jumpTo(e, docs)
+    jumpTo(e, empty)
+    e.goBack()                                        # docs is shown, forward = empty
+    e.back.push(empty)
+    deleteNode(state, docs)
+    assert e.current is empty
+    assert not e.canGoForward()
+
+
+def testDeletingAFileDoesNotChangeTheHistory(state):
+    e = state.explorer
+    docs = e.root.findChild("docs")
+    e.openFolder("docs")
+    e.openFolder("deep")
+    e.goBack()
+    deep = docs.findChild("deep")
+    deleteNode(state, docs.findChild("b.pdf"))
+    assert e.current is docs
+    assert e.back.itemsTopFirst() == [e.root]
+    assert e.forward.itemsTopFirst() == [deep]
 
 
 # ---------------- showing ----------------

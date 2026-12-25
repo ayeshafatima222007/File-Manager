@@ -20,6 +20,15 @@ def formatSize(size):
     return str(round(value, 1)) + " " + units[i]
 
 
+def isInside(node, folder):
+    # True if node is folder itself or somewhere below it. Walks up the parents. O(depth)
+    while node is not None:
+        if node is folder:
+            return True
+        node = node.parent
+    return False
+
+
 class Explorer:
     def __init__(self):
         self.root = None             # the top of the tree (the folder the user chose)
@@ -82,6 +91,38 @@ class Explorer:
 
     def canGoForward(self):
         return not self.forward.isEmpty()
+
+    # ---------------- after a delete ----------------
+    def forgetFolder(self, removed):
+        # Call after removed was taken out of the tree, so Back and Forward never open it.
+        # O(h * depth) for h folders in the history
+        if not removed.isFolder:
+            return                   # files are never in the history
+        self.back = self.stackWithout(self.back, removed)
+        self.forward = self.stackWithout(self.forward, removed)
+        if isInside(self.current, removed):
+            if self.back.isEmpty():
+                self.current = self.root
+            else:
+                self.current = self.back.pop()
+        # If the top is the folder already shown, a click would seem to do nothing
+        for stack in [self.back, self.forward]:
+            if not stack.isEmpty() and stack.peek() is self.current:
+                stack.pop()
+
+    def stackWithout(self, stack, removed):
+        # New stack in the same order, without removed and everything inside it,
+        # and without the same folder twice in a row
+        result = Stack()
+        folders = stack.itemsTopFirst()
+        i = len(folders) - 1
+        while i >= 0:                # from the bottom up, so the order stays the same
+            folder = folders[i]
+            repeated = not result.isEmpty() and result.peek() is folder
+            if not repeated and not isInside(folder, removed):
+                result.push(folder)
+            i -= 1
+        return result
 
     # ---------------- showing ----------------
     def displayTree(self):

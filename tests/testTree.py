@@ -62,6 +62,19 @@ def testPathWithFullPathAsRootName():
     assert f.path() == "C:/DSA/sample/a.txt"
 
 
+def testPathWithDriveRootHasNoDoubleSlash():
+    root = TreeNode("C:/", isFolder=True)
+    docs = TreeNode("docs", isFolder=True)
+    f = TreeNode("a.txt")
+    g = TreeNode("b.txt")
+    root.addChild(f)
+    root.addChild(docs)
+    docs.addChild(g)
+    assert root.path() == "C:/"
+    assert f.path() == "C:/a.txt"
+    assert g.path() == "C:/docs/b.txt"
+
+
 def testRemoveChild():
     root, docs, a, b = makeSmallTree()
     assert root.removeChild(b) is True
