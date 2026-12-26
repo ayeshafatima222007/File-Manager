@@ -295,10 +295,15 @@ def renameFile(state, node, newName):
     doMove(state, Action("rename", oldPath, newPath), node, node.parent)
 
 
-def moveFile(state, node, folder, keepBoth=False):
+def moveFile(state, node, folder, keepBoth=False, newName=None):
     # Move a file or a folder into another folder of the tree. If the name is taken there,
-    # keepBoth gives it a free one. Same speed as renameFile. Another drive: O(bytes)
+    # keepBoth gives it a free one. With newName it gets exactly this name in the new folder.
+    # Same speed as renameFile. Another drive: O(bytes)
     loadHistory(state)
+    if newName is not None:
+        if keepBoth:
+            raise ValueError("keepBoth and newName cannot be used together")
+        checkName(newName)
     checkNode(state, node)
     checkFolder(state, folder)
     if folder is node.parent:
@@ -307,10 +312,11 @@ def moveFile(state, node, folder, keepBoth=False):
         raise ValueError("a folder cannot be moved into itself")
     oldPath = node.path()
     checkNotOurs(oldPath)
-    newPath = joinPath(folder.path(), node.name)
+    name = node.name if newName is None else newName
+    newPath = joinPath(folder.path(), name)
     if pathExists(newPath):
         if not keepBoth:
-            raise ValueError(node.name + " already exists in " + folder.path())
+            raise ValueError(name + " already exists in " + folder.path())
         newPath = freePath(newPath, node.isFolder)
     doMove(state, Action("move", oldPath, newPath), node, folder)
 
@@ -356,6 +362,28 @@ def createFolder(state, folder, name):
     folder.addChild(node)
     state.onAdded(node)
     return node
+
+
+def removeNewFolder(state, node):
+    # Take back the createFolder that was just done, because nothing could be put in the folder.
+    # True if it is gone from the disk, the tree and the history. False if it had to stay
+    loadHistory(state)
+    if state.history.groups.isEmpty():
+        return False
+    actions = state.history.groups.peek().actions
+    action = actions[len(actions) - 1]
+    path = node.path()
+    if action.kind != "createFolder" or action.newPath != path:
+        return False                         # something was done after it
+    try:
+        if pathExists(path) and not removeEmptyFolder(path):
+            return False                     # another program put something in it
+    except OSError:
+        return False
+    node.parent.removeChild(node)
+    state.onRemoved(node)
+    takeBack(state)
+    return True
 
 
 def deleteFile(state, node):

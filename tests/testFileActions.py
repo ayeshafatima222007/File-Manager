@@ -9,8 +9,8 @@ import pytest
 from algorithms.treeTraversal import collectNodes
 from features import fileActions, safeDelete
 from features.fileActions import (Action, ActionGroup, History, canUndo, createFolder, deleteFile, endGroup,
-                                  formatHistory, loadHistory, moveFile, recordAction, renameFile,
-                                  startGroup, undo, viewHistory)
+                                  formatHistory, loadHistory, moveFile, recordAction, removeNewFolder,
+                                  renameFile, startGroup, undo, viewHistory)
 from features.recentFiles import getRecentFiles, openFile
 from features.safeDelete import emptyBin, getBinItems, loadBin, removeOldest, restoreFile
 from features.search import searchByPrefix, searchByType
@@ -949,3 +949,66 @@ def testRandomActionsNeverLoseAFile(state, base, seed):
         checkInStep(state)
     contents = [content for path, content in diskPaths(base) if content is not None]
     assert sorted(contents) == sorted(mine + others)
+
+
+# ---------------- moveFile with a new name, and removeNewFolder ----------------
+@pytest.mark.parametrize("restart", [False, True])
+def testMoveWithANewName(state, base, restart):
+    before = snapshot(state)
+    node = find(state, "report.pdf")
+    move(state, "report.pdf", "docs", newName="second.txt")
+    assert find(state, "docs/second.txt") is node and readFile(base + "/docs/second.txt") == b"root"
+    assert node in searchByType(state, "txt") and searchByPrefix(state, "second") == [node]
+    checkInStep(state)
+    if restart:
+        state = openState(base)
+    undoClean(state)
+    assert snapshot(state) == before
+    checkInStep(state)
+
+
+def testMoveWithTheSameNameAsNewName(state, base):
+    move(state, "notes.txt", "docs", newName="notes.txt")
+    assert readFile(base + "/docs/notes.txt") == b"notes"
+
+
+def testMoveWithANewNameRefusals(state, appData):
+    before = snapshot(state)
+    for name in ["", "a/b", "CON", "a.", "report.pdf", "deep"]:
+        with pytest.raises(ValueError):
+            move(state, "notes.txt", "docs", newName=name)
+    with pytest.raises(ValueError, match="together"):
+        move(state, "notes.txt", "docs", keepBoth=True, newName="free.txt")
+    with pytest.raises(ValueError, match="already in this folder"):
+        move(state, "notes.txt", "", newName="free.txt")
+    assert snapshot(state) == before and not pathExists(appData)
+
+
+def testRemoveNewFolder(state, base):
+    rename(state, "notes.txt", "n.txt")
+    before = snapshot(state)
+    folder = createFolder(state, state.explorer.root, "Images")
+    assert removeNewFolder(state, folder)
+    assert snapshot(state) == before
+    checkInStep(state)
+    assert [g.label for g in viewHistory(state)] == ["Rename notes.txt to n.txt"]
+    assert len(viewHistory(openState(base))) == 1
+
+
+def testRemoveNewFolderOnlyWhenItIsNewAndEmpty(state, base):
+    assert not removeNewFolder(state, find(state, "docs"))       # no history at all
+    folder = createFolder(state, state.explorer.root, "Images")
+    makeFile(base, "Images/other.txt")
+    assert not removeNewFolder(state, folder)                    # another program used it
+    os.remove(base + "/Images/other.txt")
+    rename(state, "notes.txt", "n.txt")
+    assert not removeNewFolder(state, folder)                    # it is not the newest action
+    assert find(state, "Images") is folder and pathExists(base + "/Images")
+    assert len(viewHistory(state)) == 2
+
+
+def testRemoveNewFolderThatCannotBeRemoved(state, monkeypatch):
+    folder = createFolder(state, state.explorer.root, "Images")
+    monkeypatch.setattr(fileSystem.os, "rmdir", failWith(PermissionError(errno.EACCES, "in use")))
+    assert not removeNewFolder(state, folder)
+    assert find(state, "Images") is folder and canUndo(state)

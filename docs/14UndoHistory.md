@@ -16,8 +16,9 @@ Every move, rename, new folder and delete is written down before it happens, so 
 | Function | What it does | Speed |
 |---|---|---|
 | `renameFile(state, node, newName)` | new name for a file or a folder | O(1) on the disk |
-| `moveFile(state, node, folder, keepBoth)` | move into another folder | O(1), other drive O(bytes) |
+| `moveFile(state, node, folder, keepBoth, newName)` | move into another folder, with `newName` under exactly this name | O(1), other drive O(bytes) |
 | `createFolder(state, folder, name)` | make a folder | O(1) on the disk |
+| `removeNewFolder(state, node)` | take back the `createFolder` that was just done | O(1) on the disk |
 | `deleteFile(state, node)` | move to the bin, with an entry in the history | O(1) on the disk |
 | `startGroup(state, label)` / `endGroup(state)` | everything in between is one entry | O(1) |
 | `undo(state)` | take back the newest group | O(a * n) for a actions in the group |

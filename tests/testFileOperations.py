@@ -3,11 +3,12 @@ import os
 import stat
 import subprocess
 import sys
+import time
 import pytest
 
 from services import fileSystem
 from services.fileSystem import (binPath, cleanPath, currentTime, deleteForever, freePath, listBin, makeFolder,
-                                 movePath, partsInside, pathExists, readNode, removeEmptyFolder, scanFolder)
+                                 monthOf, movePath, namesIn, partsInside, pathExists, readNode, removeEmptyFolder, scanFolder)
 
 oldDate = 1_600_000_000              # a fixed date in 2020, in seconds
 onWindows = os.name == "nt"
@@ -581,3 +582,32 @@ def testListBin(appData):
     makeFile(appData, "bin/1_a.txt")
     makeFile(appData, "bin/2_docs/b.txt")
     assert sorted(listBin()) == ["1_a.txt", "2_docs"]
+
+
+# ---------------- months and names, for auto-organize ----------------
+def testMonthOfIsInLocalTime():
+    for year, month, day, hour in [(2026, 12, 31, 23), (2026, 1, 1, 0), (2024, 2, 29, 12)]:
+        seconds = time.mktime((year, month, day, hour, 30, 0, 0, 0, -1))
+        assert monthOf(seconds) == str(year) + "-" + format(month, "02d")
+        assert monthOf(seconds + 0.75) == monthOf(seconds)
+
+
+@pytest.mark.parametrize("modified", [1e30, -1e30, float("inf"), float("nan"), 10 ** 40])
+def testMonthOfAnImpossibleDateIsEmpty(modified):
+    assert monthOf(modified) == ""
+
+
+@pytest.mark.parametrize("error", [OSError, OverflowError, ValueError])
+def testMonthOfWhenTheSystemRefuses(monkeypatch, error):
+    def refuse(seconds):
+        raise error("bad date")
+    monkeypatch.setattr(fileSystem.time, "localtime", refuse)
+    assert monthOf(oldDate) == ""
+
+
+def testNamesIn(base):
+    assert namesIn(base) == [] and namesIn(base + "/missing") == []
+    makeFile(base, "A.txt")
+    makeFile(base, "docs/deep.txt")
+    assert sorted(namesIn(base)) == ["A.txt", "docs"]
+    assert not pathExists(base + "/missing")

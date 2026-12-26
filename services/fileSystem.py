@@ -39,6 +39,16 @@ def preciseTime():
     return time.perf_counter()
 
 
+def monthOf(modified):
+    # The month of a file date, in local time, like "2026-12".
+    # An empty text if the system cannot convert the date
+    try:
+        date = time.localtime(modified)
+    except (OSError, OverflowError, ValueError):
+        return ""
+    return format(date.tm_year, "04d") + "-" + format(date.tm_mon, "02d")
+
+
 # ---------------- comparing paths ----------------
 def truePath(path):
     # The true place of path with every link followed, ready to compare.
@@ -299,6 +309,14 @@ def containsJunction(path):
 
 
 # ---------------- folders ----------------
+def namesIn(path):
+    # The names directly inside a folder, in no special order. Empty if there is no such folder
+    try:
+        return os.listdir(cleanPath(path))
+    except FileNotFoundError:
+        return []
+
+
 def makeFolder(path):
     # Create one folder. True if we created it, False if it was already a folder
     full = cleanPath(path)

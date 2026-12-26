@@ -9,6 +9,7 @@ For the next Claude Code session. Everything here was checked in the code.
 - **Stage 3 (done):** the bin of Feature 5: `features/safeDelete.py`, `tests/testSafeDelete.py`, `docs/13SafeDelete.md`, small additions in `services/fileSystem.py`, `state.bin` in `AppState`. Tests: 406 passed, 2 skipped.
 - **Stage 4 (done):** moving, renaming, new folders, undo, groups and history: `features/fileActions.py`, `tests/testFileActions.py` (314 tests), `docs/14UndoHistory.md`, `state.history` in `AppState`, `CopyStayedError` in `services/fileSystem.py`. The backend of Feature 5 is complete. Tests: 720 passed, 2 skipped. No window calls it yet.
 - **Stage 5 (done):** the six sorts and the speed comparison: `algorithms/sortPairs.py`, `mergeSort.py`, `radixSort.py`, `quickSort.py`, `simpleSorts.py`, `features/organizer.py` (the comparison only), `preciseTime` in `services/fileSystem.py`, `docs/15Sorting.md`. Tests: 820 passed, 2 skipped (100 new, in `testMergeSort`, `testRadixSort`, `testQuickSort`, `testSimpleSorts` and `testOrganizer`). No window calls it yet.
+- **Stage 6 (done):** the backend of auto-organize: rules, preview and organizing in `features/organizer.py`, `monthOf` and `namesIn` in `services/fileSystem.py`, `newName` and `removeNewFolder` in `features/fileActions.py`, `docs/16AutoOrganize.md`. Tests: 915 passed, 2 skipped (95 new). No window calls it yet.
 
 The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsALinkAsALink`: Windows does not allow symbolic links on this account.
 
@@ -40,8 +41,9 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
   - They call the hooks and change the tree themselves, so do not call the hooks again.
 - `features/fileActions.py` (all take `state` first, load the history first, and call the hooks themselves):
   - `loadHistory(state)`: messages for the user. The window must call it at the start, like `loadBin`.
-  - `renameFile(state, node, newName)`, `moveFile(state, node, folder, keepBoth=False)`: return nothing. Read the new name from `node.name`.
+  - `renameFile(state, node, newName)`, `moveFile(state, node, folder, keepBoth=False, newName=None)`: return nothing. Read the new name from `node.name`. With `newName` the file gets exactly this name, or `ValueError` if it is taken.
   - `createFolder(state, folder, name)`: returns the new node.
+  - `removeNewFolder(state, node)`: takes back a `createFolder` if it is the newest action and the folder is empty. `True` if removed.
   - `deleteFile(state, node)`: returns the `BinItem`. Use this and not `moveToBin`, or the delete cannot be undone.
   - `startGroup(state, label)`, `endGroup(state)`: use `try` and `finally`, because undo is refused while a group is open.
   - `recordAction(state, action)`: only for work that is not done by the functions above. They record by themselves.
@@ -54,6 +56,12 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
   - `makeNumbers(count, order)`: `order` is `"random"`, `"sorted"` or `"reversed"`, otherwise `ValueError`.
   - `compareSortPerformance(numbers)`: a list of `SortResult` (`name`, `seconds`, `complexity`, `sameOrder`), fastest first. `ValueError` for more than 5,000 numbers.
   - `formatSortResults(results)`: lines of text.
+  - `makeRules()`, `folderForType(rules, name)`, `folderForDate(node)`.
+  - `previewOrganize(state, folder, mode)`: `mode` is `"type"` or `"date"`. Returns an `OrganizePreview` (`folder`, `mode`, `moves`, `newFolders`, `leftOut`, `namesOnDisk`). Can also raise `OSError` if the folder cannot be read.
+  - `PlannedMove`: `node`, `folderName`, `newName`, `isRenamed`, `warning`.
+  - `formatPreview(preview)`: lines of text.
+  - `organizeByType(state, preview)`, `organizeByDate(state, preview)`: return an object with `moved` and `problems`, a list of `(path, reason)`. `ValueError` if anything changed since the preview.
+- `services/fileSystem.py`: `monthOf(modified)` gives `2026-12` or an empty text. `namesIn(path)` gives the names in a folder, or `[]` if it does not exist.
 - `preciseTime()` in `services/fileSystem.py`: only for measuring how long something takes. It is not a date.
 - `tests/sortChecks.py`: the checks that the four sort test files share. It has no tests of its own.
 - `CopyStayedError` in `services/fileSystem.py`: the `OSError` of `movePath` when a folder was fully copied to another drive, but the original could not be fully deleted.
@@ -77,6 +85,8 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - A folder that holds `appData/` cannot be moved or renamed. Reason: the app would lose its bin and its history.
 - The sorts work on pairs of key and item. Reason: `key` is called once per item, and the list of the caller cannot change.
 - Quick sort recurses only into the shorter part. Reason: a test with a worst-case list of 2,000 items goes past the recursion limit otherwise.
+- The preview keeps the names on the disk (`namesOnDisk`). Reason: a file that another program added is not in the tree, but it must still stop the run.
+- When the first file of a new folder fails, the folder is removed at once, not at the end. Reason: `createFolder` is then still the newest action, so it can leave the history too.
 
 ## Do not change
 - The order in `moveToBin` (record, file, tree) and `restoreFile` (file, record, tree): a crash is safe only in this order.
@@ -88,9 +98,12 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - The order in `moveByCopy`: copy everything, then delete the original.
 - `<=` in `merge` in `algorithms/mergeSort.py`: with `<` merge sort is not stable any more.
 - Merge sort as the first entry of `allSorts` in `features/organizer.py`: the other sorts are checked against it.
+- `isSamePreview` in `features/organizer.py` also compares `warning`. So warnings must be filled inside `previewOrganize`, or every run is refused.
 - The `appDataFolder` fixtures in the new tests: without them the tests would write in the real `appData/`.
 
 ## Open issues
+- The dependency warnings in the preview of auto-organize are still missing: `warning` is always empty.
+- Auto-organize moves only files that the tree knows. A file that another program added after the scan is not in the preview until the next scan.
 - `docs/finalPlan.md` tells us to call `syncAfterChange`, but no such function exists. The real hooks are `onAdded`, `onRemoved`, `onRenamed` and `onMoved` on `AppState`.
 - The PyQt window is not built: `ui/` holds only `__init__.py`.
 - `movePath` does not call `nameProblem`. The code that takes a new name from the user must call it first.
@@ -101,4 +114,4 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - If the user restores an item from the bin list and it comes back under another name, older actions in the history are not corrected, because `restoreFile` does not know the history.
 - Undo knows a file only by its path. If another program puts a different file at that path, undo moves that one.
 - An action that keeps failing on the disk stays on top, and the older groups cannot be undone before it.
-- The history is written again after every action, so a group of many files costs O(n) for each file.
+- The history is written again after every action, so a group of many files costs O(n) for each file. Organizing 200 files took 1 second and 600 files 6.7 seconds, so the window should not wait for it in its main thread.
