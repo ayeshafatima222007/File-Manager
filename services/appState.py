@@ -4,6 +4,7 @@
 #   nameIndex  AVL tree: lowercase name -> nodes (files and folders). For search by name
 #   extMap     hash map: ".pdf" -> list of file nodes. For search by type
 #   recent     LRU cache of recently opened files (Feature 4)
+#   bin        deleted files (Feature 5). Empty until loadBin reads it from the disk
 #
 # Whenever a file or folder is added, removed, renamed or moved, the code that did it
 # must call the matching on... method below, so the indexes never go out of date.
@@ -14,14 +15,16 @@ from core.lruCache import LRUCache
 from algorithms.fileNames import extensionOf
 from algorithms.treeTraversal import collectNodes, findByPath
 from features.explorer import Explorer
+from features.safeDelete import Bin
 
 
 class AppState:
-    def __init__(self, recentLimit=10):
+    def __init__(self, recentLimit=10, binLimit=50):
         self.explorer = Explorer()
         self.nameIndex = AVLTree()
         self.extMap = HashMap()
         self.recent = LRUCache(recentLimit)
+        self.bin = Bin(binLimit)                     # a new scan does not change it
 
     # ---------------- loading ----------------
     def scan(self, path):

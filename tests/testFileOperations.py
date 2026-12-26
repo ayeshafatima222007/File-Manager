@@ -6,8 +6,8 @@ import sys
 import pytest
 
 from services import fileSystem
-from services.fileSystem import (binPath, cleanPath, deleteForever, makeFolder, movePath, pathExists,
-                                 removeEmptyFolder, scanFolder)
+from services.fileSystem import (binPath, cleanPath, currentTime, deleteForever, freePath, listBin, makeFolder,
+                                 movePath, partsInside, pathExists, readNode, removeEmptyFolder, scanFolder)
 
 oldDate = 1_600_000_000              # a fixed date in 2020, in seconds
 onWindows = os.name == "nt"
@@ -503,3 +503,81 @@ def testDeleteForeverRefusesALinkOutsideThatLeadsIntoTheBin(base, appData):
     with pytest.raises(ValueError):
         deleteForever(base + "/link")
     assert pathExists(base + "/link/a.txt")
+
+
+# ---------------- currentTime, freePath, readNode, partsInside and listBin ----------------
+def testCurrentTime(base):
+    path = makeFile(base, "a.txt")
+    os.utime(path)                                   # now
+    assert abs(currentTime() - os.path.getmtime(path)) < 60
+
+
+def testFreePathForAFile(base):
+    path = base + "/report.pdf"
+    assert freePath(path) == path
+    makeFile(base, "report.pdf")
+    assert freePath(path) == base + "/report (1).pdf"
+    makeFile(base, "report (1).pdf")
+    makeFile(base, "report (3).pdf")
+    assert freePath(path) == base + "/report (2).pdf"
+    for name, expected in [("a.tar.gz", "a.tar (1).gz"), (".gitignore", ".gitignore (1)"), ("notes", "notes (1)")]:
+        makeFile(base, name)
+        assert freePath(base + "/" + name) == base + "/" + expected
+
+
+def testFreePathForAFolder(base):
+    makeFolder(base + "/v1.2")
+    assert freePath(base + "/v1.2") == base + "/v1.2 (1)"
+    makeFolder(base + "/v1.2 (1)")
+    assert freePath(base + "/v1.2") == base + "/v1.2 (2)"
+    makeFile(base, "a.b")                            # a file is there, but a folder will come
+    assert freePath(base + "/a.b", isFolder=True) == base + "/a.b (1)"
+    assert freePath(base + "/v1.2", isFolder=False) == base + "/v1 (1).2"
+
+
+def testReadNodeOfAFile(base):
+    node, skipped = readNode(makeFile(base, "docs/a.txt", b"hello"))
+    assert (node.name, node.isFolder, node.size, node.modified) == ("a.txt", False, 5, oldDate)
+    assert node.parent is None and skipped == []
+
+
+def testReadNodeOfAFolder(base):
+    makeFile(base, "docs/deep/a.txt", b"hello")
+    makeFolder(base + "/docs/empty")
+    node, skipped = readNode(base + "/docs/")
+    assert (node.name, node.isFolder, node.parent, skipped) == ("docs", True, None, [])
+    assert node.findChild("empty").isFolder
+    assert node.findChild("deep").findChild("a.txt").size == 5
+
+
+def testReadNodeProblems(base, tmp_path):
+    with pytest.raises(FileNotFoundError):
+        readNode(base + "/nope")
+    makeFile(tmp_path, "outside/keep.txt")
+    makeFile(base, "docs/a.txt")
+    makeJunction(base + "/docs/link", tmp_path / "outside")
+    with pytest.raises(OSError, match="shortcut"):
+        readNode(base + "/docs/link")
+    node, skipped = readNode(base + "/docs")
+    assert [child.name for child in node.children] == ["a.txt"]
+    assert skipped == [(base + "/docs/link", "shortcut not followed")]
+
+
+def testPartsInside(base):
+    path = makeFile(base, "docs/deep/a.txt")
+    makeFile(base, "docs2/b.txt")
+    assert partsInside(path, base) == ["docs", "deep", "a.txt"]
+    assert partsInside(path, base + "/docs/deep") == ["a.txt"]
+    assert partsInside(base + "/docs2/b.txt", base + "/docs") == []
+    assert partsInside(base, base) == []
+    if onWindows:
+        assert partsInside(path.upper(), base) == ["docs", "deep", "a.txt"]
+        assert partsInside(path, path[:3])[-1] == "a.txt"      # a drive root
+
+
+def testListBin(appData):
+    assert listBin() == []
+    assert not pathExists(appData)                   # looking does not create it
+    makeFile(appData, "bin/1_a.txt")
+    makeFile(appData, "bin/2_docs/b.txt")
+    assert sorted(listBin()) == ["1_a.txt", "2_docs"]

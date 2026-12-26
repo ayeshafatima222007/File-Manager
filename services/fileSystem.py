@@ -9,6 +9,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 
 from core.tree import TreeNode
 
@@ -25,6 +26,11 @@ def cleanPath(path):
 # The app's own folder: the bin and the saved data. Worked out from where this file is.
 # Always read it when it is needed, never copy it, so the tests can replace it
 appDataFolder = cleanPath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "appData"))
+
+
+def currentTime():
+    # The time now, in seconds since 1970, like the modified dates of the files
+    return time.time()
 
 
 # ---------------- comparing paths ----------------
@@ -49,6 +55,16 @@ def isInside(path, folder):
     if not folder.endswith("/"):
         folder = folder + "/"
     return path.startswith(folder) and path != folder
+
+
+def partsInside(path, folder):
+    # The names that lead from folder down to path, spelled as they are on the disk.
+    # An empty list if path is not inside folder. path must exist
+    if not isInside(truePath(path), truePath(folder)):
+        return []
+    full = os.path.realpath(path).replace("\\", "/")
+    top = os.path.realpath(folder).replace("\\", "/")
+    return full[len(top):].strip("/").split("/")
 
 
 def isAppData(path):
@@ -112,6 +128,22 @@ def fillFolder(node, realPath, skipped):
                 skipped.append((childPath, "cannot read: " + str(error)))
 
 
+def readNode(path):
+    # Read one file or folder, with everything inside it. Returns (node, skipped) like
+    # scanFolder, but the node has only its last name, ready to be put in a tree. O(n)
+    full = cleanPath(path)
+    if isLinkPath(full):
+        raise OSError(full + " is a shortcut, and shortcuts are not followed")
+    info = os.stat(full)
+    name = os.path.basename(full)
+    skipped = []
+    if not os.path.isdir(full):
+        return TreeNode(name, size=info.st_size, modified=info.st_mtime), skipped
+    node = TreeNode(name, isFolder=True, modified=info.st_mtime)
+    fillFolder(node, full, skipped)
+    return node, skipped
+
+
 def openInSystem(path):
     # Open a file with the program the computer normally uses for it (for the window to use)
     if hasattr(os, "startfile"):
@@ -126,6 +158,25 @@ def openInSystem(path):
 def pathExists(path):
     # True if anything has this name, even a link whose target is gone
     return os.path.lexists(cleanPath(path))
+
+
+def freePath(path, isFolder=None):
+    # path itself if nothing has this name, or the first free one of
+    # report (1).pdf, report (2).pdf and so on. O(k) for k names that are taken.
+    # A folder gets the number at the end: "v1.2" -> "v1.2 (1)". isFolder says what will be
+    # put there. Without it, we look at what is there now
+    full = cleanPath(path)
+    if not os.path.lexists(full):
+        return full
+    if isFolder is None:
+        isFolder = isRealFolder(full)
+    start, extension = full, ""
+    if not isFolder:
+        start, extension = os.path.splitext(full)
+    number = 1
+    while os.path.lexists(start + " (" + str(number) + ")" + extension):
+        number += 1
+    return start + " (" + str(number) + ")" + extension
 
 
 def movePath(oldPath, newPath):
@@ -268,6 +319,14 @@ def binPath(binId, name):
     folder = cleanPath(appDataFolder) + "/bin"
     os.makedirs(folder, exist_ok=True)
     return folder + "/" + itemName
+
+
+def listBin():
+    # The names of the items in appData/bin, in no special order. Changes nothing on the disk
+    try:
+        return os.listdir(cleanPath(appDataFolder) + "/bin")
+    except FileNotFoundError:
+        return []                                    # nothing was ever deleted
 
 
 def deleteForever(path):

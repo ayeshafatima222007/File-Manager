@@ -6,7 +6,7 @@ Read the folder the user chose into our own tree, show one folder at a time, and
 ## The two parts
 ```
 disk --(os.scandir)--> services/fileSystem.py --> TreeNode tree --> features/explorer.py
-                         (only file that uses os)                      (Back, Forward, display)
+                         (reads the disk with os)                      (Back, Forward, display)
 ```
 
 ### 1. Scanner (`fileSystem.py`)
@@ -15,7 +15,7 @@ disk --(os.scandir)--> services/fileSystem.py --> TreeNode tree --> features/exp
 - The root's name is the full path with `/` (so `path()` gives real locations).
 - **Shortcuts (symbolic links and junctions) are not followed.** They are listed in `skipped`. Following one could count a folder twice or loop forever.
 - **Anything unreadable is skipped and reported**, for example a locked file or a folder with no permission. The scan continues. One bad file never stops everything.
-- `os` is used only here. After the scan we only use our own tree.
+- `os` is used only in `services/`: here, and in `storage.py` for saving data. After the scan the features only use our own tree.
 
 ### 2. Explorer (`explorer.py`)
 | Method | What it does |
@@ -62,4 +62,4 @@ Repeats are dropped too, so a click on Back always shows a different folder. Cos
 - *Why clear Forward when you open a new folder?* The old forward path no longer makes sense, like a browser.
 - *Why not follow shortcuts?* They can point back up the tree, so the scan could loop forever or count files twice.
 - *What if a file is locked?* It is skipped and listed. The rest of the scan finishes.
-- *Why does only `fileSystem.py` use `os`?* So the rest of the project works on our own structures and stays easy to test.
+- *Why do only `fileSystem.py` and `storage.py`, both in `services/`, use `os`?* So the rest of the project works on our own structures and stays easy to test.
