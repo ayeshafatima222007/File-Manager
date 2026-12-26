@@ -2,14 +2,15 @@
 # Both lists keep the tree node of every row. Uswa adds a Remove button in extraLayout.
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QPushButton, QSpinBox,
+from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QPushButton, QSpinBox,
                              QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem,
                              QVBoxLayout, QWidget)
 
 from features.explorer import formatSize, isInside
 from features.spaceDuplicates import (DuplicateGroup, findDuplicates, findLargestFiles,
                                       showRecoverableSpace)
-from ui.display import dateText
+from ui.display import colorOf, dateText, dotIcon, kindOf
+from ui.widgets import ShareBarDelegate, makeCard, shareRole
 
 nodeRole = Qt.ItemDataRole.UserRole
 
@@ -25,21 +26,21 @@ class SpacePage(QWidget):
         self.countBox = QSpinBox()
         self.countBox.setRange(1, 1000)
         self.countBox.setValue(10)
-        self.biggestTable = QTableWidget(0, 3)
-        self.biggestTable.setHorizontalHeaderLabels(["Path", "Size", "Modified"])
-        self.biggestTable.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.biggestTable.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.biggestTable.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.biggestTable.verticalHeader().hide()
-        self.biggestTable.horizontalHeader().setStretchLastSection(True)
-        self.biggestTable.setColumnWidth(0, 480)
-        self.biggestTable.setColumnWidth(1, 90)
+        self.biggestTable = QTableWidget(0, 4)
+        self.buildBiggestTable()
+        self.freeValue = QLabel("-")                 # the big number in the yellow box
+        self.freeValue.setObjectName("bigValue")
         self.findButton = QPushButton("Find duplicates")
         self.totalLabel = QLabel("Press the button to look for duplicate files.")
         self.dupTree = QTreeWidget()
-        self.dupTree.setHeaderLabels(["Duplicate files", "Size", "Modified"])
-        self.dupTree.setColumnWidth(0, 480)
-        self.dupTree.setColumnWidth(1, 90)
+        self.dupTree.setHeaderLabels(["DUPLICATE FILES", "SIZE", "MODIFIED"])
+        dupHeader = self.dupTree.header()
+        dupHeader.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        dupHeader.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        dupHeader.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
+        self.dupTree.setColumnWidth(1, 120)
+        self.dupTree.setColumnWidth(2, 140)
+        self.dupTree.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.extraLayout = QHBoxLayout()             # free space for buttons under the tables
         self.buildLayout()
         self.countBox.valueChanged.connect(lambda value: self.fillBiggest())
@@ -47,21 +48,66 @@ class SpacePage(QWidget):
         self.biggestTable.cellClicked.connect(lambda row, column: self.dupTree.clearSelection())
         self.dupTree.itemClicked.connect(lambda item, column: self.biggestTable.clearSelection())
 
+    def buildBiggestTable(self):
+        table = self.biggestTable
+        table.setHorizontalHeaderLabels(["PATH", "SIZE", "SHARE", "MODIFIED"])
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        table.setShowGrid(False)
+        table.setWordWrap(False)
+        table.verticalHeader().hide()
+        table.verticalHeader().setDefaultSectionSize(34)
+        header = table.horizontalHeader()
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for column, width in [(1, 90), (2, 110), (3, 140)]:
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
+            table.setColumnWidth(column, width)
+        table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        table.setItemDelegateForColumn(2, ShareBarDelegate(table, self.window.colors))
+
     def buildLayout(self):
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(14)
+        title = QLabel("Space and duplicates")
+        title.setObjectName("pageTitle")
+        layout.addWidget(title)
+
+        callout = makeCard("callout")                # the yellow "can be freed" box
+        box = QHBoxLayout(callout)
+        box.setContentsMargins(20, 14, 20, 14)
+        words = QVBoxLayout()
+        small = QLabel("CAN BE FREED")
+        small.setStyleSheet("font-size: 11px; font-weight: 700; letter-spacing: 1px;")
+        words.addWidget(small)
+        words.addWidget(self.freeValue)
+        words.addWidget(self.totalLabel)
+        box.addLayout(words, 1)
+        box.addWidget(self.findButton)
+        layout.addWidget(callout)
+
+        biggestCard = makeCard()
+        inside = QVBoxLayout(biggestCard)
+        inside.setContentsMargins(14, 12, 14, 8)
         top = QHBoxLayout()
-        top.addWidget(QLabel("Biggest files:"))
-        top.addWidget(self.countBox)
+        label = QLabel("BIGGEST FILES")
+        label.setObjectName("cardTitle")
+        top.addWidget(label)
         top.addStretch()
-        layout.addLayout(top)
-        layout.addWidget(self.biggestTable)
-        middle = QHBoxLayout()
-        middle.addWidget(self.findButton)
-        middle.addWidget(self.totalLabel)
-        middle.addStretch()
-        layout.addLayout(middle)
-        layout.addWidget(self.dupTree)
-        layout.addLayout(self.extraLayout)
+        top.addWidget(QLabel("Show"))
+        top.addWidget(self.countBox)
+        inside.addLayout(top)
+        inside.addWidget(self.biggestTable)
+        layout.addWidget(biggestCard, 1)
+
+        dupCard = makeCard()
+        dupInside = QVBoxLayout(dupCard)
+        dupInside.setContentsMargins(14, 12, 14, 8)
+        dupInside.addWidget(self.dupTree)
+        dupInside.addLayout(self.extraLayout)
+        layout.addWidget(dupCard, 1)
 
     # ---------------- showing ----------------
     def refresh(self):
@@ -91,33 +137,44 @@ class SpacePage(QWidget):
     def fillBiggest(self):
         self.biggest = findLargestFiles(self.window.state, self.countBox.value())
         self.biggestTable.setRowCount(len(self.biggest))
+        isDark = self.window.colors.isDark
+        top = self.biggest[0].size if len(self.biggest) > 0 else 0
         row = 0
         for node in self.biggest:
-            values = [node.path(), formatSize(node.size), dateText(node)]
-            for column in range(3):
+            values = [node.path(), formatSize(node.size), "", dateText(node)]
+            for column in range(4):
                 item = QTableWidgetItem(values[column])
-                if column == 1:
+                if column == 0:
+                    item.setIcon(dotIcon(colorOf(kindOf(node), isDark)))
+                elif column == 1:
                     item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                elif column == 2:
+                    item.setData(shareRole, node.size / top if top > 0 else 0.0)
                 self.biggestTable.setItem(row, column, item)
             row += 1
 
     def fillDuplicates(self):
         self.dupTree.clear()
+        isDark = self.window.colors.isDark
         for group in self.groups:
             text = str(len(group.files)) + " copies of " + formatSize(group.size)
             head = QTreeWidgetItem([text, "waste " + formatSize(group.wastedSpace()), ""])
             self.dupTree.addTopLevelItem(head)
             for node in group.files:
                 child = QTreeWidgetItem([node.path(), formatSize(node.size), dateText(node)])
+                child.setIcon(0, dotIcon(colorOf(kindOf(node), isDark)))
                 child.setData(0, nodeRole, node)
                 head.addChild(child)
             head.setExpanded(True)
         if self.window.state.explorer.root is None:
             self.totalLabel.setText("Choose a folder first.")
+            self.freeValue.setText("-")
         elif self.searched:
             self.totalLabel.setText(self.totalText())
+            self.freeValue.setText(formatSize(showRecoverableSpace(self.groups)))
         else:
             self.totalLabel.setText("Press the button to look for duplicate files.")
+            self.freeValue.setText("-")
 
     def totalText(self):
         if len(self.groups) == 0:

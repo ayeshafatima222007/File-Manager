@@ -2,12 +2,17 @@
 # It only shows data and calls the functions in features/.
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
+from algorithms.treeTraversal import collectFiles, countNodes
 from features.explorer import formatSize
 from features.search import searchByPrefix, searchByPrefixAndType, searchByType
-from ui.display import dateText, typeText
+from ui.display import colorOf, dateText, dotIcon, kindOf
+from ui.widgets import ShareBarDelegate, StatCard, makeCard, shareRole
+
+# table columns
+nameColumn, kindColumn, sizeColumn, shareColumn, dateColumn = 0, 1, 2, 3, 4
 
 
 class ExplorerPage(QWidget):
@@ -15,44 +20,74 @@ class ExplorerPage(QWidget):
         super().__init__()
         self.window = window
         self.nodes = []                              # the node of every table row
+        self.pathLabel = QLabel("Choose a folder to start.")
+        self.pathLabel.setObjectName("pageTitle")
+        self.pathLabel.setWordWrap(True)
+        self.sizeCard = StatCard("Size")
+        self.filesCard = StatCard("Files")
+        self.foldersCard = StatCard("Folders")
         self.searchBox = QLineEdit()
-        self.searchBox.setPlaceholderText("Search: the start of a name")
+        self.searchBox.setPlaceholderText("Search by the start of a name")
+        self.searchBox.setClearButtonEnabled(True)
         self.typeBox = QLineEdit()
         self.typeBox.setPlaceholderText("Type, like pdf")
-        self.typeBox.setMaximumWidth(160)
-        self.pathLabel = QLabel("Choose a folder to start.")
-        self.pathLabel.setStyleSheet("font-weight: bold")
+        self.typeBox.setClearButtonEnabled(True)
+        self.typeBox.setMaximumWidth(170)
         self.skippedLabel = QLabel("")
+        self.skippedLabel.setObjectName("muted")
         self.skippedButton = QPushButton("Show")
-        self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["Name", "Type", "Size", "Modified"])
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.setColumnWidth(0, 420)
-        self.table.setColumnWidth(1, 90)
-        self.table.setColumnWidth(2, 90)
+        self.skippedButton.setObjectName("quiet")
+        self.table = QTableWidget(0, 5)
+        self.buildTable()
         self.buildLayout()
         self.searchBox.textChanged.connect(lambda text: self.refresh())
         self.typeBox.textChanged.connect(lambda text: self.refresh())
         self.table.cellDoubleClicked.connect(self.rowOpened)
         self.skippedButton.clicked.connect(self.showSkipped)
 
+    def buildTable(self):
+        self.table.setHorizontalHeaderLabels(["NAME", "KIND", "SIZE", "SHARE", "MODIFIED"])
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setShowGrid(False)
+        self.table.setWordWrap(False)
+        self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(36)
+        header = self.table.horizontalHeader()
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        header.setSectionResizeMode(nameColumn, QHeaderView.ResizeMode.Stretch)
+        for column, width in [(kindColumn, 100), (sizeColumn, 90), (shareColumn, 110), (dateColumn, 140)]:
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
+            self.table.setColumnWidth(column, width)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.table.setItemDelegateForColumn(shareColumn, ShareBarDelegate(self.table, self.window.colors))
+
     def buildLayout(self):
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(14)
         layout.addWidget(self.pathLabel)
+        stats = QHBoxLayout()
+        stats.setSpacing(14)
+        stats.addWidget(self.sizeCard)
+        stats.addWidget(self.filesCard)
+        stats.addWidget(self.foldersCard)
+        layout.addLayout(stats)
+        card = makeCard()
+        inside = QVBoxLayout(card)
+        inside.setContentsMargins(14, 12, 14, 8)
         searchRow = QHBoxLayout()
-        searchRow.addWidget(self.searchBox)
+        searchRow.addWidget(self.searchBox, 1)
         searchRow.addWidget(self.typeBox)
-        layout.addLayout(searchRow)
-        layout.addWidget(self.table)
+        inside.addLayout(searchRow)
+        inside.addWidget(self.table)
         skippedRow = QHBoxLayout()
         skippedRow.addWidget(self.skippedLabel)
         skippedRow.addWidget(self.skippedButton)
         skippedRow.addStretch()
-        layout.addLayout(skippedRow)
+        inside.addLayout(skippedRow)
+        layout.addWidget(card, 1)
 
     # ---------------- showing ----------------
     def searchText(self):
@@ -70,18 +105,28 @@ class ExplorerPage(QWidget):
         explorer = state.explorer
         if explorer.root is None:
             self.pathLabel.setText("Choose a folder to start.")
-            self.fillTable([], False)
+            self.setStats("-", "-", "-")
+            self.fillTable([], False, 1)
             self.showSkippedCount(0)
             return
         if self.isSearching():
             nodes = self.findNodes()
-            self.pathLabel.setText("Search results: " + str(len(nodes)) + " found")
-            self.fillTable(nodes, True)
+            self.pathLabel.setText("Search results")
+            self.setStats(str(len(nodes)) + " found", "-", "-")
+            self.fillTable(nodes, True, biggestSize(nodes))
         else:
             current = explorer.current
-            self.pathLabel.setText(current.path() + "   (" + formatSize(current.size) + ")")
-            self.fillTable(current.children, False)
+            self.pathLabel.setText(current.path())
+            fileCount = len(collectFiles(current))
+            folderCount = countNodes(current) - fileCount - 1
+            self.setStats(formatSize(current.size), str(fileCount), str(folderCount))
+            self.fillTable(current.children, False, current.size)
         self.showSkippedCount(len(explorer.skipped))
+
+    def setStats(self, size, files, folders):
+        self.sizeCard.setValue(size)
+        self.filesCard.setValue(files)
+        self.foldersCard.setValue(folders)
 
     def findNodes(self):
         state = self.window.state
@@ -93,18 +138,26 @@ class ExplorerPage(QWidget):
             return searchByPrefix(state, text)
         return searchByType(state, ext)
 
-    def fillTable(self, nodes, showPath):
+    def fillTable(self, nodes, showPath, total):
+        # total is the size that a full bar stands for
         self.nodes = []
         self.table.setRowCount(len(nodes))
+        isDark = self.window.colors.isDark
         row = 0
         for node in nodes:
             self.nodes.append(node)
+            kind = kindOf(node)
             name = node.path() if showPath else node.name
-            values = [name, typeText(node), formatSize(node.size), dateText(node)]
-            for column in range(4):
+            values = [name, kind, formatSize(node.size), "", dateText(node)]
+            for column in range(5):
                 item = QTableWidgetItem(values[column])
-                if column == 2:
+                if column == nameColumn:
+                    item.setIcon(dotIcon(colorOf(kind, isDark)))
+                    item.setToolTip(node.path())
+                elif column == sizeColumn:
                     item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                elif column == shareColumn:
+                    item.setData(shareRole, node.size / total if total > 0 else 0.0)
                 self.table.setItem(row, column, item)
             row += 1
 
@@ -148,3 +201,12 @@ class ExplorerPage(QWidget):
             self.window.showLines("Items that could not be read", lines)
         except (OSError, ValueError) as error:
             self.window.showError(str(error))
+
+
+def biggestSize(nodes):
+    # The size that fills a bar when nothing else is known: the biggest result
+    biggest = 0
+    for node in nodes:
+        if node.size > biggest:
+            biggest = node.size
+    return biggest

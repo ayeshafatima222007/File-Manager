@@ -3,10 +3,12 @@
 Start it from the project folder: `python main.py`.
 
 ## How it is built
-- `ui/mainWindow.py`: `MainWindow`, the toolbar, the tabs, the recent panel at the side, and the worker thread.
+- `ui/mainWindow.py`: `MainWindow`, the toolbar, the sidebar with the pages, the recent panel at the side, and the worker thread.
 - `ui/explorerPage.py`: Feature 1 (folder table) and Feature 2 (search box and type filter).
 - `ui/spacePage.py`: Feature 3 (biggest files and duplicates).
-- `ui/display.py`: turns a node into the text of the "Type" and "Modified" columns.
+- `ui/display.py`: turns a node into text for the "Kind" and "Modified" columns, and gives each kind of file its colour (the kinds come from the organizer's rules).
+- `ui/theme.py`: the colours (light and dark, following the computer's setting) and the Qt style sheet.
+- `ui/widgets.py`: `makeCard`, `StatCard` and the bar that shows a file's share of the space.
 
 The window is thin. It shows data and calls the functions in `features/`. It does no searching, sorting, hashing or disk work itself.
 
@@ -27,7 +29,7 @@ Rules:
 | Name | What it does |
 |---|---|
 | `window.state` | the shared `AppState` |
-| `window.addPage(title, page)` | adds a tab. A page is a `QWidget` made with `Page(window)`; it may have `refresh()` |
+| `window.addPage(title, page)` | adds an entry to the sidebar. A page is a `QWidget` made with `Page(window)`; it may have `refresh()` |
 | `window.refresh()` | call after anything changed. Updates the buttons, the recent panel and every page |
 | `window.selectedNode()` | the node selected on the explorer page, or `None` |
 | `window.runInBackground(text, work, whenDone)` | slow work, see above. Returns `False` if a job is already running |
@@ -58,6 +60,9 @@ class BinPage(QWidget):
 Then in `MainWindow.__init__`: `self.addPage("Bin", BinPage(self))`.
 
 Do not keep nodes from an earlier scan. `refresh()` must fill every table again.
+
+## The look
+The style follows LionOrganizer (the reference project): a warm light background with one strong accent, rounded cards, a yellow "can be freed" box, and one fixed colour for each kind of file. Pages should use `makeCard()`, `StatCard` and the object names in `ui/theme.py` (`pageTitle`, `cardTitle`, `muted`, `quiet` for a quiet button) so they match. Colours are in `window.colors`.
 
 ## Which button calls what
 | Button | Calls |

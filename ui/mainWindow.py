@@ -4,17 +4,29 @@
 
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QAction
-from PyQt6.QtWidgets import (QDialog, QFileDialog, QLabel, QListWidget, QListWidgetItem,
-                             QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
-                             QPushButton, QSplitter, QTabWidget, QToolBar, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout, QLabel, QListWidget,
+                             QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
+                             QProgressBar, QPushButton, QStackedWidget, QToolBar, QVBoxLayout,
+                             QWidget)
 
 from features.fileActions import loadHistory
 from features.recentFiles import getRecentFiles, openFile
 from features.safeDelete import loadBin
 from services import fileSystem
 from services.appState import AppState
+from ui.display import colorOf, dotIcon, kindOf
 from ui.explorerPage import ExplorerPage
 from ui.spacePage import SpacePage
+from ui.theme import Colors, styleSheet
+from ui.widgets import makeCard
+
+
+def systemIsDark():
+    # True if the computer is set to a dark theme
+    app = QApplication.instance()
+    if app is None:
+        return False
+    return app.styleHints().colorScheme() == Qt.ColorScheme.Dark
 
 
 class Job(QThread):
@@ -50,7 +62,9 @@ class MainWindow(QMainWindow):
         self.job = None
         self.whenDone = None
         self.setWindowTitle("Smart File Manager")
-        self.resize(1150, 680)
+        self.resize(1200, 720)
+        self.colors = Colors(systemIsDark())
+        self.setStyleSheet(styleSheet(self.colors))
         self.buildToolbar()
         self.buildCentre()
         self.buildStatusBar()
@@ -66,6 +80,7 @@ class MainWindow(QMainWindow):
         self.toolbar.setMovable(False)
         self.addToolBar(self.toolbar)
         self.chooseAction = self.addButton("Choose folder", self.chooseFolder)
+        self.toolbar.widgetForAction(self.chooseAction).setObjectName("primary")
         self.backAction = self.addButton("Back", self.goBack)
         self.forwardAction = self.addButton("Forward", self.goForward)
         self.rescanAction = self.addButton("Rescan", self.rescan)
@@ -77,21 +92,56 @@ class MainWindow(QMainWindow):
         return action
 
     def buildCentre(self):
-        self.tabs = QTabWidget()
+        # left: the sidebar with the pages. middle: the page. right: the recent files
+        self.nav = QListWidget()
+        self.nav.setObjectName("nav")
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.nav.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.stack = QStackedWidget()
+        self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
+        self.sidebar = QWidget()
+        self.sidebar.setObjectName("sidebar")
+        self.sidebar.setFixedWidth(210)
+        side = QVBoxLayout(self.sidebar)
+        side.setContentsMargins(0, 0, 0, 8)
+        side.setSpacing(0)
+        brand = QLabel("Smart File Manager")
+        brand.setObjectName("brand")
+        sub = QLabel("Your files, kept in order")
+        sub.setObjectName("brandSub")
+        side.addWidget(brand)
+        side.addWidget(sub)
+        side.addWidget(self.nav)
+
         self.recentList = QListWidget()
+        self.recentList.setObjectName("recent")
+        self.recentList.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.recentList.itemDoubleClicked.connect(self.recentClicked)
-        self.recentPanel = QWidget()
+        self.recentPanel = makeCard()
         layout = QVBoxLayout(self.recentPanel)
-        title = QLabel("Recent files")
-        title.setStyleSheet("font-weight: bold")
+        layout.setContentsMargins(14, 12, 14, 12)
+        title = QLabel("RECENT FILES")
+        title.setObjectName("cardTitle")
+        hint = QLabel("Double-click to open again")
+        hint.setObjectName("muted")
         layout.addWidget(title)
+        layout.addWidget(hint)
         layout.addWidget(self.recentList)
-        splitter = QSplitter()
-        splitter.addWidget(self.tabs)
-        splitter.addWidget(self.recentPanel)
-        splitter.setStretchFactor(0, 4)
-        splitter.setStretchFactor(1, 1)
-        self.setCentralWidget(splitter)
+        self.recentPanel.setFixedWidth(250)
+
+        centre = QWidget()
+        row = QHBoxLayout(centre)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addWidget(self.sidebar)
+        body = QWidget()
+        bodyRow = QHBoxLayout(body)
+        bodyRow.setContentsMargins(16, 16, 16, 16)
+        bodyRow.setSpacing(16)
+        bodyRow.addWidget(self.stack, 1)
+        bodyRow.addWidget(self.recentPanel)
+        row.addWidget(body, 1)
+        self.setCentralWidget(centre)
 
     def buildStatusBar(self):
         self.busyLabel = QLabel("")
@@ -105,8 +155,11 @@ class MainWindow(QMainWindow):
 
     # ---------------- the interface for pages ----------------
     def addPage(self, title, page):
-        self.tabs.addTab(page, title)
+        self.stack.addWidget(page)
+        self.nav.addItem(title)
         self.pages.append(page)
+        if self.nav.currentRow() < 0:
+            self.nav.setCurrentRow(0)
 
     def refresh(self):
         # Call after anything changed. Every table is filled again from the state,
@@ -159,7 +212,8 @@ class MainWindow(QMainWindow):
     # ---------------- the worker thread ----------------
     def setBusy(self, busy, text=""):
         self.toolbar.setEnabled(not busy)
-        self.tabs.setEnabled(not busy)
+        self.nav.setEnabled(not busy)
+        self.stack.setEnabled(not busy)
         self.recentPanel.setEnabled(not busy)
         self.busyLabel.setText(text)
         self.busyLabel.setVisible(busy)
@@ -219,6 +273,7 @@ class MainWindow(QMainWindow):
         self.recentList.clear()
         for node in getRecentFiles(self.state):      # newest first
             item = QListWidgetItem(node.name)
+            item.setIcon(dotIcon(colorOf(kindOf(node), self.colors.isDark)))
             item.setToolTip(node.path())
             item.setData(Qt.ItemDataRole.UserRole, node)
             self.recentList.addItem(item)

@@ -344,7 +344,7 @@ def testAnErrorInAJobIsShownAndTheWindowWorksAgain(window, app):
     waitIdle(window, app)
     assert window.errors == ["something went wrong"]
     assert called == []
-    assert window.tabs.isEnabled() and window.toolbar.isEnabled()
+    assert window.stack.isEnabled() and window.toolbar.isEnabled()
     results = []
     assert window.runInBackground("Again ...", lambda: 42, lambda result: results.append(result))
     waitIdle(window, app)
@@ -364,13 +364,13 @@ def testOnlyOneJobRunsAtATimeAndTheWindowIsDisabledMeanwhile(window, app):
     results = []
     assert window.runInBackground("Slow ...", lambda: gate.wait(5) and "done", lambda r: results.append(r))
     assert window.isBusy()
-    assert not window.tabs.isEnabled() and not window.toolbar.isEnabled()
+    assert not window.stack.isEnabled() and not window.toolbar.isEnabled()
     assert not window.recentPanel.isEnabled()
     assert window.runInBackground("Second ...", lambda: 1, lambda r: results.append("second")) is False
     gate.set()
     waitIdle(window, app)
     assert results == ["done"]
-    assert window.tabs.isEnabled() and window.toolbar.isEnabled() and window.recentPanel.isEnabled()
+    assert window.stack.isEnabled() and window.toolbar.isEnabled() and window.recentPanel.isEnabled()
 
 
 def testAJobCanStartAnotherInItsWhenDone(window, app):
@@ -434,7 +434,7 @@ def testAPageAddedWithAddPageGetsRefresh(window, app, files):
     assert page.count == before + 1
     window.refresh()
     assert page.count == before + 2
-    assert window.tabs.tabText(window.tabs.count() - 1) == "Mine"
+    assert window.nav.item(window.nav.count() - 1).text() == "Mine"
 
 
 def testAPageWithoutRefreshIsFine(window):
