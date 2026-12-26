@@ -44,7 +44,7 @@ def snapshot(root):
 def makeJunction(link, target):
     if not onWindows:
         pytest.skip("junctions exist only on Windows")
-    subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+    subprocess.run(["cmd", "/c", "mklink", "/J", os.path.normpath(str(link)), os.path.normpath(str(target))], check=True, capture_output=True)
 
 
 @pytest.fixture(autouse=True)

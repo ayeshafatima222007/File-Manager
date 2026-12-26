@@ -14,6 +14,8 @@ For the next Claude Code session. Everything here was checked in the code.
 - **Stage 8 (done):** the backend of the dependency check: `algorithms/linkFinder.py`, `features/dependencyCheck.py`, `readText` in `services/fileSystem.py`, `state.links` in `AppState`, the warnings in `previewOrganize`, `docs/18DependencyCheck.md`. Tests: 1128 passed, 2 skipped (179 new, in `testLinkFinder`, `testDependencyCheck`, `testOrganizer` and `testFileOperations`). No window calls it yet.
 - **Stage 9 (done):** the backend of the Cleanup Advisor: `features/cleanupAdvisor.py`, `docs/19CleanupAdvisor.md`. `buildGraph` and `findAffectedFiles` now sort the files by path, so a warning names the same file on every computer. Tests: 1198 passed, 2 skipped (70 new: 69 in `testCleanupAdvisor`, 1 in `testDependencyCheck`). The backend of Features 5 to 8 is complete. No window calls it yet.
 
+- **Window (done, by Ayesha):** `main.py`, `ui/mainWindow.py`, `ui/explorerPage.py`, `ui/spacePage.py`, `ui/display.py`, `tests/testWindow.py` (35 tests), `docs/20Window.md`. Pages for Features 1 to 4 are finished. The pages for Features 5 to 8 are still to be added with `addPage`. Tests: 1233 passed, 2 skipped. One test helper was fixed: `makeJunction` in `tests/testFileOperations.py` now passes backslash paths to `mklink`.
+
 The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsALinkAsALink`: Windows does not allow symbolic links on this account.
 
 ## Interfaces added
@@ -85,6 +87,11 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - `algorithms/fileNames.py`: `nameProblem(name)` returns `""` if the name is allowed, or a short reason.
 - `services/storage.py`: `saveData(fileName, data)` and `loadData(fileName)`, which returns `(data, problem)`. `fileName` is a plain name such as `bin.json`. Both raise `ValueError` for a bad `fileName`.
 
+## Window interface (`ui/mainWindow.py`)
+- `MainWindow.state` (the one `AppState`), `addPage(title, page)`, `refresh()`, `selectedNode()`, `runInBackground(text, work, whenDone)` (one job at a time, returns `False` if busy), `showError(text)`, `showLines(title, lines)`, `openNode(node)`, `isBusy()`, `startUp()`.
+- `SpacePage.extraLayout`: empty row under the lists for a Remove button. `SpacePage.selectedNode()`.
+- How to add a page: `docs/20Window.md`.
+
 ## Decisions
 - Import the queue as `from core.queue import Queue`, and run everything from the project root. Reason: Python has its own `queue` module, and running a script that sits inside `core/` would make ours hide it.
 - `enqueue` returns nothing, not the list node. Reason: a queue only removes from the front. Code that must remove from the middle should use `DoublyLinkedList` directly.
@@ -136,7 +143,6 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - The preview of auto-organize does not say that some files could not be read. `state.links.problems` has them.
 - Auto-organize moves only files that the tree knows. A file that another program added after the scan is not in the preview until the next scan.
 - `docs/finalPlan.md` tells us to call `syncAfterChange`, but no such function exists. The real hooks are `onAdded`, `onRemoved`, `onRenamed` and `onMoved` on `AppState`.
-- The PyQt window is not built: `ui/` holds only `__init__.py`.
 - `movePath` does not call `nameProblem`. The code that takes a new name from the user must call it first.
 - `binPath` adds the ID to the name, so a name of about 253 characters or more passes the Windows limit of 255 and cannot go to the bin.
 - If the app stops while a folder is copied from or to another drive, an incomplete copy can stay. The original is still complete.
