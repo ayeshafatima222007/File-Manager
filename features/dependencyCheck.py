@@ -68,13 +68,14 @@ class FileLinks:
 # ---------------- building the graph ----------------
 def buildGraph(state):
     # Read the files and build the graph. A file that was read before is not read again.
-    # O(n + c + E) on average for n files with c characters to read and E links
+    # O(n log n + c + E) on average for n files with c characters to read and E links
     links = state.links
     links.startAgain()
     root = state.explorer.root
     if root is not None:
         links.rootPath = root.name
-        files = collectFiles(root)
+        # by path, so the order in which the disk lists the files does not change any answer
+        files = mergeSort(collectFiles(root), pathOf)
         for node in files:               # all files must be known before we look for targets
             path = node.path()
             links.nodeOf.put(path, node)
@@ -164,6 +165,10 @@ def nodesOf(state, paths):
     return nodes
 
 
+def pathOf(node):
+    return node.path()
+
+
 def nameKey(node):
     # Sort by name. The path decides between two files with the same name
     return node.name.lower(), node.path()
@@ -195,12 +200,13 @@ def extractLinks(state, node):
 def findAffectedFiles(state, node):
     # What breaks if this file or folder is deleted: BFS on "used by".
     # Returns AffectedFile objects, nearest first, then by name.
-    # O(V + E) for the BFS, and O(a log a) to sort the a files it finds
+    # O(V + E) for the BFS, O(d log d) to sort the d deleted files, and O(a log a) to sort
+    # the a files it finds
     checkNode(state, node)
     makeReady(state)
     graph = state.links.graph
     deleted = []                         # a file gives itself, a folder all files inside it
-    for f in collectFiles(node):
+    for f in mergeSort(collectFiles(node), pathOf):      # the same order on every computer
         if graph.hasNode(f.path()):
             deleted.append(f.path())
 

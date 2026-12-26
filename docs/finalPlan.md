@@ -339,7 +339,7 @@ Tick a box only when the "Done when" line is true.
 | Sorts | Uswa | [x] | [x] | [ ] |
 | Feature 6 Auto-organize | Uswa | [x] | [x] | [ ] |
 | Graph + Feature 7 | Uswa | [x] | [x] | [ ] |
-| Feature 8 Advisor | Uswa | [ ] | [ ] | [ ] |
+| Feature 8 Advisor | Uswa | [x] | [x] | [ ] |
 
 | Milestone | Done |
 |---|---|

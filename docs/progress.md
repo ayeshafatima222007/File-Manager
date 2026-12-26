@@ -12,6 +12,7 @@ For the next Claude Code session. Everything here was checked in the code.
 - **Stage 6 (done):** the backend of auto-organize: rules, preview and organizing in `features/organizer.py`, `monthOf` and `namesIn` in `services/fileSystem.py`, `newName` and `removeNewFolder` in `features/fileActions.py`, `docs/16AutoOrganize.md`. Tests: 915 passed, 2 skipped (95 new). No window calls it yet.
 - **Stage 7 (done):** the graph and its algorithms: `core/graph.py`, `algorithms/graphAlgorithms.py`, `docs/17Graph.md`. Tests: 949 passed, 2 skipped (34 new, in `testGraph` and `testGraphAlgorithms`).
 - **Stage 8 (done):** the backend of the dependency check: `algorithms/linkFinder.py`, `features/dependencyCheck.py`, `readText` in `services/fileSystem.py`, `state.links` in `AppState`, the warnings in `previewOrganize`, `docs/18DependencyCheck.md`. Tests: 1128 passed, 2 skipped (179 new, in `testLinkFinder`, `testDependencyCheck`, `testOrganizer` and `testFileOperations`). No window calls it yet.
+- **Stage 9 (done):** the backend of the Cleanup Advisor: `features/cleanupAdvisor.py`, `docs/19CleanupAdvisor.md`. `buildGraph` and `findAffectedFiles` now sort the files by path, so a warning names the same file on every computer. Tests: 1198 passed, 2 skipped (70 new: 69 in `testCleanupAdvisor`, 1 in `testDependencyCheck`). The backend of Features 5 to 8 is complete. No window calls it yet.
 
 The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsALinkAsALink`: Windows does not allow symbolic links on this account.
 
@@ -76,6 +77,9 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
   - `showLinks(state, node)`: an object with `node`, `uses`, `usedBy`. `usedByText(state, node)`, `formatLinks(state, node)`, `formatCycles(state)`: text.
   - `state.links`: `graph`, `isReady`, `problems` (list of `(path, reason)`). Read them only after one of the functions above, because the hooks only set `isReady` to `False`.
 - `tests/sortChecks.py`: the checks that the four sort test files share. It has no tests of its own.
+- `features/cleanupAdvisor.py`:
+  - `suggestCleanup(state, targetSize)`: a `CleanupPlan` (`targetSize`, `suggestions`, `total`, `isReached`, `skipped`, `notes`). A `Suggestion` has `node`, `path`, `size`, `modified`, `score`, `reasons`, `group`. `showReasons(plan)`: lines of text.
+  - `acceptSuggestions(state, plan, chosen)`: `chosen` are the ticked `Suggestion` objects. Returns `moved`, `movedSize`, `problems`. `ValueError` if it cannot start, and then nothing has moved. A plan works once.
 - `CopyStayedError` in `services/fileSystem.py`: the `OSError` of `movePath` when a folder was fully copied to another drive, but the original could not be fully deleted.
 - `AppState(recentLimit=10, binLimit=50, historyLimit=100)`: `state.bin` is a `Bin`, empty until `loadBin`. `state.history` is a `History`, empty until `loadHistory`.
 - `algorithms/fileNames.py`: `nameProblem(name)` returns `""` if the name is allowed, or a short reason.
@@ -102,6 +106,7 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - Loops are found with BFS, not with Tarjan. Reason: we did not study Tarjan. `stuck` of `deleteOrder` also holds files that a loop uses, so only `findLoops` tells what is in a loop.
 - For a folder, BFS starts at a point that is not a file and leads to all deleted files. Reason: one BFS is enough, and the steps are the smallest ones.
 - A `<!--` that never ends is not a comment. Reason: a warning too many is better than a missing one.
+- In the Advisor, a file that another program deleted still counts as a user until the next scan. Reason: it may only have been renamed, and only a scan can tell.
 
 ## Do not change
 - The order in `moveToBin` (record, file, tree) and `restoreFile` (file, record, tree): a crash is safe only in this order.
@@ -117,6 +122,13 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - In `graphAlgorithms.py`, ask for the list of a node once per search: `uses` and `usedBy` copy it, so asking again breaks O(V + E).
 - The check of `rootPath` in `makeReady`: undo can rename the open folder itself, and no hook is called for that.
 - The `appDataFolder` fixtures in the new tests: without them the tests would write in the real `appData/`.
+
+## For the window
+- **At the start:** call `loadBin(state)` and `loadHistory(state)` before anything else of Features 5 to 8, and show their messages.
+- **Outside the main thread, one at a time (`AppState` has no lock):** `scan`, `rescan`, `findDuplicates`, `formatWarning` and the other questions about links, `previewOrganize`, `organizeByType`, `organizeByDate`, `suggestCleanup`, `acceptSuggestions`, `undo`, `emptyBin`. Suggesting from 600 small files took 0.9 seconds, accepting 50 of them 0.3 seconds.
+- **Delete:** `formatWarning`, show it, make room, `deleteFile`. **Make room:** `itemsToRemoveFor(state, count)`, show the items, and after the user confirms `removeOldest` once for each.
+- **Organize:** `previewOrganize`, `formatPreview`, the user confirms, `organizeByType` or `organizeByDate`, show `problems`.
+- **Cleanup:** `suggestCleanup`, `showReasons`, the user unticks, make room for `len(chosen)`, `acceptSuggestions`, show `problems`.
 
 ## Open issues
 - The first question after a scan reads all code, web and Markdown files. 600 new small files took 4 seconds on this computer, almost all of it for opening them, so the window should not wait for it in its main thread.

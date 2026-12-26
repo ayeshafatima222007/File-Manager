@@ -69,9 +69,9 @@ n = files, c = characters to read, V and E = nodes and edges of the graph, k = l
 | `pythonImports`, `webLinks` | raw targets in a text | O(c) |
 | `markdownLinks` | the same, with one sort by position | O(c + k log k) |
 | `cleanTarget` | plain relative path, or empty | O(length) |
-| `buildGraph` | the graph | O(n + c + E) |
+| `buildGraph` | the graph, with the files sorted by path | O(n log n + c + E) |
 | `extractLinks` | files that this file uses | O(k) |
-| `findAffectedFiles`, `formatWarning` | what breaks. a = files found | O(V + E + a log a) |
+| `findAffectedFiles`, `formatWarning` | what breaks. a = files found, d = files deleted | O(V + E + a log a + d log d) |
 | `findCycles`, `formatCycles` | the loops | O(V + E) without a loop, O(S * (V + E)) at worst |
 | `safeDeleteOrder` | `(order, stuck)` | O(V + E) |
 | `showLinks`, `usedByText`, `formatLinks` | the direct links | O(k log k) |

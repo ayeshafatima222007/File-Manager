@@ -219,6 +219,24 @@ def testDeletingAFolder(tmp_path):
     assert formatWarning(state, state.explorer.root) == []
 
 
+def reverseChildren(folder):
+    folder.children.reverse()
+    for child in folder.children:
+        reverseChildren(child)
+
+
+def testTheOrderOfTheDiskDoesNotMatter(tmp_path):
+    # some systems list b.md before a.md. The warning must name the same file
+    state = opened(tmp_path, {
+        "lib/a.md": "", "lib/b.md": "", "lib/deep/c.md": "", "one.md": "[a](lib/a.md) [b](lib/b.md)",
+        "two.md": "[c](lib/deep/c.md) [b](lib/b.md)", "three.md": "[2](two.md) [1](one.md)"})
+    expected = ["one.md uses a.md inside it", "two.md uses b.md inside it", "three.md needs it through one.md"]
+    assert warning(state, "lib") == expected
+    reverseChildren(state.explorer.root)
+    state.links.clear()
+    assert warning(state, "lib") == expected
+
+
 def testSameNamesShowWhereTheyAre(tmp_path):
     state = opened(tmp_path, {"index.html": "<a href='x.md'>", "old/index.html": "<a href='../x.md'>", "x.md": "",
                               "b.md": "[x](x.md)"})
