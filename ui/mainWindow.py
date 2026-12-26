@@ -9,11 +9,12 @@ from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout, QL
                              QProgressBar, QPushButton, QStackedWidget, QToolBar, QVBoxLayout,
                              QWidget)
 
-from features.fileActions import loadHistory
+from features.fileActions import canUndo, loadHistory, undo, viewHistory
 from features.recentFiles import getRecentFiles, openFile
 from features.safeDelete import loadBin
 from services import fileSystem
 from services.appState import AppState
+from ui.confirmDialog import ConfirmDialog
 from ui.display import colorOf, dotIcon, kindOf
 from ui.explorerPage import ExplorerPage
 from ui.spacePage import SpacePage
@@ -84,6 +85,7 @@ class MainWindow(QMainWindow):
         self.backAction = self.addButton("Back", self.goBack)
         self.forwardAction = self.addButton("Forward", self.goForward)
         self.rescanAction = self.addButton("Rescan", self.rescan)
+        self.undoAction = self.addButton("Undo", self.undoLast)
 
     def addButton(self, text, handler):
         action = QAction(text, self)
@@ -168,10 +170,21 @@ class MainWindow(QMainWindow):
         self.backAction.setEnabled(explorer.canGoBack())
         self.forwardAction.setEnabled(explorer.canGoForward())
         self.rescanAction.setEnabled(explorer.root is not None)
+        self.showUndo()
         self.fillRecent()
         for page in self.pages:
             if hasattr(page, "refresh"):
                 page.refresh()
+
+    def showUndo(self):
+        # Before startUp the history is not loaded. canUndo would load it here, and its
+        # messages for the user would be lost
+        possible = self.state.history.loaded and canUndo(self.state)
+        self.undoAction.setEnabled(possible)
+        if possible:
+            self.undoAction.setToolTip("Undo: " + viewHistory(self.state)[0].label)
+        else:
+            self.undoAction.setToolTip("Nothing to undo")
 
     def selectedNode(self):
         return self.explorerPage.selectedNode()
@@ -194,6 +207,11 @@ class MainWindow(QMainWindow):
 
     def showError(self, text):
         QMessageBox.critical(self, "Problem", text)
+
+    def askUser(self, title, message, items, warnings, yesText):
+        # True only if the user pressed the yes button. See ui/confirmDialog.py
+        dialog = ConfirmDialog(self, title, message, items, warnings, yesText)
+        return dialog.exec() == QDialog.DialogCode.Accepted
 
     def showLines(self, title, lines):
         dialog = QDialog(self)
@@ -237,6 +255,7 @@ class MainWindow(QMainWindow):
     def jobFailed(self, text):
         self.endJob()
         self.whenDone = None
+        self.refresh()                               # the job may have changed some files before it failed
         self.showError(text)
 
     def closeEvent(self, event):
@@ -268,6 +287,22 @@ class MainWindow(QMainWindow):
         if self.state.explorer.goForward():
             self.refresh()
 
+    def undoLast(self):
+        return self.runInBackground("Undoing ...", lambda: undo(self.state), self.undone)
+
+    def undone(self, result):
+        self.spacePage.forgetDuplicates()
+        self.refresh()
+        if result.undone > 0:
+            self.statusBar().showMessage("Undone: " + result.label, 5000)
+        else:
+            self.statusBar().showMessage("Nothing was changed by undoing: " + result.label, 5000)
+        if len(result.problems) > 0:
+            lines = []
+            for path, reason in result.problems:
+                lines.append(path + "   " + reason)
+            self.showLines("Problems with Undo", lines)
+
     # ---------------- recent files and opening ----------------
     def fillRecent(self):
         self.recentList.clear()
@@ -292,10 +327,12 @@ class MainWindow(QMainWindow):
     # ---------------- the start ----------------
     def startUp(self):
         # Read the saved bin and history, and show what they say. main.py calls it once
-        try:
-            messages = loadBin(self.state) + loadHistory(self.state)
-        except (OSError, ValueError) as error:
-            self.showError("Cannot read the saved bin or history: " + describeError(error))
-            return
+        messages = []
+        for load in [loadBin, loadHistory]:          # if one fails, the other is still read
+            try:
+                messages += load(self.state)
+            except (OSError, ValueError) as error:
+                self.showError("Cannot read the saved bin or history: " + describeError(error))
         if len(messages) > 0:
             self.showLines("Notes from the last session", messages)
+        self.refresh()                               # now Undo knows the last session

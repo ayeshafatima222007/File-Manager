@@ -19,6 +19,8 @@ class Colors:
             self.accent = "#e0306f"
             self.accentSoft = "#3a1a28"
             self.track = "#322a2e"
+            self.danger = "#e66767"
+            self.dangerSoft = "#3a2224"
             self.button = "#f3ece2"
             self.buttonText = "#161214"
         else:
@@ -34,6 +36,8 @@ class Colors:
             self.accent = "#c8104f"
             self.accentSoft = "#f9e1ea"
             self.track = "#ece5da"
+            self.danger = "#c8302a"
+            self.dangerSoft = "#f9e4e0"
             self.button = "#161214"
             self.buttonText = "#fffdf9"
         self.yellow = "#f4a30c"                      # the same in both themes
@@ -70,6 +74,18 @@ QLabel#bigValue { font-size: 34px; font-weight: 800; }
 QLabel#muted { color: %(textMuted)s; }
 QLabel { background: transparent; }
 
+QFrame#selectionBar { background: %(dangerSoft)s; border: none; border-radius: 8px; }
+QFrame#selectionBar:disabled { background: %(subtle)s; }
+QFrame#selectionBar QLabel { font-weight: 600; }
+QFrame#selectionBar QLabel:disabled { color: %(textMuted)s; font-weight: 400; }
+
+QDialog#confirm { background: %(card)s; }
+QFrame#softBox { background: %(subtle)s; border: 1px solid %(line)s; border-radius: 10px; }
+QFrame#dangerBox { background: %(dangerSoft)s; border: none; border-radius: 10px; }
+QFrame#lineBelow { border: none; border-bottom: 1px solid %(lineStrong)s; }
+QLabel#rowName { font-weight: 700; }
+QScrollArea, QWidget#boxInside { background: transparent; border: none; }
+
 QLineEdit, QSpinBox { background: %(card)s; border: 1px solid %(lineStrong)s; border-radius: 8px; padding: 7px 10px; selection-background-color: %(accent)s; }
 QLineEdit:focus, QSpinBox:focus { border: 1px solid %(accent)s; }
 QPushButton { background: %(button)s; color: %(buttonText)s; border: none; border-radius: 8px; padding: 8px 16px; font-weight: 700; }
@@ -77,6 +93,12 @@ QPushButton:hover { background: %(accent)s; color: #ffffff; }
 QPushButton:disabled { background: %(track)s; color: %(textMuted)s; }
 QPushButton#quiet { background: %(card)s; color: %(text)s; border: 1px solid %(lineStrong)s; }
 QPushButton#quiet:hover { background: %(subtle)s; color: %(text)s; }
+QPushButton#danger { background: %(danger)s; color: #ffffff; border: 1px solid %(danger)s; }
+QPushButton#danger:hover, QPushButton#danger:focus { border: 1px solid %(text)s; }
+QPushButton#danger:disabled { background: %(track)s; color: %(textMuted)s; border: 1px solid %(track)s; }
+QPushButton#dangerQuiet { background: %(card)s; color: %(danger)s; border: 1px solid %(danger)s; }
+QPushButton#dangerQuiet:hover { background: %(dangerSoft)s; color: %(danger)s; }
+QPushButton#dangerQuiet:disabled { background: %(card)s; color: %(textMuted)s; border: 1px solid %(line)s; }
 QFrame#callout QPushButton { background: %(yellowText)s; color: #ffffff; }
 
 QTableWidget, QTreeWidget, QListWidget { background: %(card)s; border: none; outline: none; alternate-background-color: %(card)s; gridline-color: %(line)s; }

@@ -1,5 +1,5 @@
 # Feature 3: biggest files and duplicate files.
-# Both lists keep the tree node of every row. Uswa adds a Remove button in extraLayout.
+# Both lists keep the tree node of every row. The bar in extraLayout removes the selected file.
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QPushButton, QSpinBox,
@@ -9,8 +9,9 @@ from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel
 from features.explorer import formatSize, isInside
 from features.spaceDuplicates import (DuplicateGroup, findDuplicates, findLargestFiles,
                                       showRecoverableSpace)
+from ui.deleteFlow import startDelete
 from ui.display import colorOf, dateText, dotIcon, kindOf
-from ui.widgets import ShareBarDelegate, makeCard, shareRole
+from ui.widgets import SelectionBar, ShareBarDelegate, makeCard, shareRole
 
 nodeRole = Qt.ItemDataRole.UserRole
 
@@ -41,12 +42,15 @@ class SpacePage(QWidget):
         self.dupTree.setColumnWidth(1, 120)
         self.dupTree.setColumnWidth(2, 140)
         self.dupTree.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.extraLayout = QHBoxLayout()             # free space for buttons under the tables
+        self.extraLayout = QHBoxLayout()             # the row under the lists, for more buttons later
+        self.selectionBar = SelectionBar()
+        self.extraLayout.addWidget(self.selectionBar, 1)
         self.buildLayout()
         self.countBox.valueChanged.connect(lambda value: self.fillBiggest())
         self.findButton.clicked.connect(self.findClicked)
-        self.biggestTable.cellClicked.connect(lambda row, column: self.dupTree.clearSelection())
-        self.dupTree.itemClicked.connect(lambda item, column: self.biggestTable.clearSelection())
+        self.biggestTable.itemSelectionChanged.connect(self.biggestSelected)
+        self.dupTree.itemSelectionChanged.connect(self.duplicateSelected)
+        self.selectionBar.button.clicked.connect(self.removeClicked)
 
     def buildBiggestTable(self):
         table = self.biggestTable
@@ -122,6 +126,7 @@ class SpacePage(QWidget):
             self.dropGoneFiles(root)
         self.fillBiggest()
         self.fillDuplicates()
+        self.showSelection()                         # filling the tree again sends no signal
 
     def dropGoneFiles(self, root):
         kept = []
@@ -134,7 +139,14 @@ class SpacePage(QWidget):
                 kept.append(DuplicateGroup(group.size, files))
         self.groups = kept
 
+    def forgetDuplicates(self):
+        # After an undo a copy can be back, and the old search does not know it
+        self.groups = []
+        self.searched = False
+
     def fillBiggest(self):
+        self.biggestTable.clearSelection()           # or another file would be selected in the same row
+        self.biggestTable.setCurrentCell(-1, -1)
         self.biggest = findLargestFiles(self.window.state, self.countBox.value())
         self.biggestTable.setRowCount(len(self.biggest))
         isDark = self.window.colors.isDark
@@ -176,12 +188,32 @@ class SpacePage(QWidget):
             self.totalLabel.setText("Press the button to look for duplicate files.")
             self.freeValue.setText("-")
 
+    def showSelection(self):
+        self.selectionBar.showNode(self.selectedNode())
+
     def totalText(self):
         if len(self.groups) == 0:
             return "No duplicate files found."
         return "You can recover " + formatSize(showRecoverableSpace(self.groups))
 
     # ---------------- the user acts ----------------
+    def biggestSelected(self):
+        # Only one of the two lists has a selection, also with the arrow keys
+        if self.biggestTable.selectedItems():
+            self.dupTree.clearSelection()
+        self.showSelection()
+
+    def duplicateSelected(self):
+        if self.dupTree.selectedItems():
+            self.biggestTable.clearSelection()
+        self.showSelection()
+
+    def removeClicked(self):
+        try:
+            startDelete(self.window, self.selectedNode())
+        except (OSError, ValueError) as error:
+            self.window.showError(str(error))
+
     def findClicked(self):
         try:
             if self.window.state.explorer.root is None:

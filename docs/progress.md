@@ -14,7 +14,8 @@ For the next Claude Code session. Everything here was checked in the code.
 - **Stage 8 (done):** the backend of the dependency check: `algorithms/linkFinder.py`, `features/dependencyCheck.py`, `readText` in `services/fileSystem.py`, `state.links` in `AppState`, the warnings in `previewOrganize`, `docs/18DependencyCheck.md`. Tests: 1128 passed, 2 skipped (179 new, in `testLinkFinder`, `testDependencyCheck`, `testOrganizer` and `testFileOperations`). No window calls it yet.
 - **Stage 9 (done):** the backend of the Cleanup Advisor: `features/cleanupAdvisor.py`, `docs/19CleanupAdvisor.md`. `buildGraph` and `findAffectedFiles` now sort the files by path, so a warning names the same file on every computer. Tests: 1198 passed, 2 skipped (70 new: 69 in `testCleanupAdvisor`, 1 in `testDependencyCheck`). The backend of Features 5 to 8 is complete. No window calls it yet.
 
-- **Window (done, by Ayesha):** `main.py`, `ui/mainWindow.py`, `ui/explorerPage.py`, `ui/spacePage.py`, `ui/display.py`, `tests/testWindow.py` (35 tests), `docs/20Window.md`. Pages for Features 1 to 4 are finished. The pages for Features 5 to 8 are still to be added with `addPage`. Tests: 1233 passed, 2 skipped. One test helper was fixed: `makeJunction` in `tests/testFileOperations.py` now passes backslash paths to `mklink`.
+- **Window (done, by Ayesha):** `main.py`, `ui/mainWindow.py`, `ui/explorerPage.py`, `ui/spacePage.py`, `ui/display.py`, `tests/testWindow.py` (35 tests), `docs/20Window.md`. Pages for Features 1 to 4 are finished. Tests: 1233 passed, 2 skipped. One test helper was fixed: `makeJunction` in `tests/testFileOperations.py` now passes backslash paths to `mklink`.
+- **Stage 10 (done):** deleting in the window: `ui/deleteFlow.py`, `ui/confirmDialog.py`, the bar with Move to bin on both pages, the Undo button, `danger` and `dangerQuiet` in `ui/theme.py`, `docs/21DeleteScreens.md`. Fixed: the tables kept the selected row number after they were filled again, so another file was selected. Tests: 1271 passed, 2 skipped (38 new, in `tests/testDeleteFlow.py`). The pages for the bin, the history, organize, links and the Advisor are still to be added with `addPage`.
 
 The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsALinkAsALink`: Windows does not allow symbolic links on this account.
 
@@ -89,7 +90,11 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 
 ## Window interface (`ui/mainWindow.py`)
 - `MainWindow.state` (the one `AppState`), `addPage(title, page)`, `refresh()`, `selectedNode()`, `runInBackground(text, work, whenDone)` (one job at a time, returns `False` if busy), `showError(text)`, `showLines(title, lines)`, `openNode(node)`, `isBusy()`, `startUp()`.
-- `SpacePage.extraLayout`: empty row under the lists for a Remove button. `SpacePage.selectedNode()`.
+- `MainWindow.askUser(title, message, items, warnings, yesText)`: `True` only for the yes button. `items` is a list of `(name, folder, sizeText)`. `undoLast()`: what the Undo button does.
+- `ui/deleteFlow.py`: `startDelete(window, node)`, `makeRoom(window, count, whenReady)`. `whenReady` is not called if the user says no or if it fails. `makeRoom` can raise `ValueError` if `count` is more than the bin holds.
+- `ExplorerPage.extraLayout`, `SpacePage.extraLayout`: the row for buttons. `selectionBar` is in it. Both pages have `selectedNode()`, `None` after every `refresh()`.
+- `ui/widgets.py`: `SelectionBar` (`showNode(node)`, `label`, `button`), `ShortLabel` (`showText(text)`, `fullText`).
+- `SpacePage.forgetDuplicates()`: `undone` calls it, because a copy can be back that the old search does not know.
 - How to add a page: `docs/20Window.md`.
 
 ## Decisions
@@ -115,7 +120,12 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - A `<!--` that never ends is not a comment. Reason: a warning too many is better than a missing one.
 - In the Advisor, a file that another program deleted still counts as a user until the next scan. Reason: it may only have been renamed, and only a scan can tell.
 
+- The window looks at `findAffectedFiles` to know if other files need the deleted one. Reason: `formatWarning` also gives a line if some files could not be read.
+- `startUp` reads the bin and the history separately. Reason: if one fails, the messages of the other are still shown, and Undo still works.
+
 ## Do not change
+- The check of `state.history.loaded` in `showUndo`: without it `refresh()` loads the history before `startUp()`, and its messages are lost.
+- `clearSelection` and `setCurrentCell(-1, -1)` where the tables are filled, and the check of `selectedItems` in `selectedNode`: without them Move to bin could offer a file that nobody chose.
 - The order in `moveToBin` (record, file, tree) and `restoreFile` (file, record, tree): a crash is safe only in this order.
 - The order in `fileActions.py`: history, disk, tree. In undo, `renameInPast` saves the corrected paths before the file moves.
 - `DoublyLinkedList.addBack`, `removeFront`, `clear`, `toList` and `head`: `Queue` is built on them.
@@ -138,6 +148,7 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - **Cleanup:** `suggestCleanup`, `showReasons`, the user unticks, make room for `len(chosen)`, `acceptSuggestions`, show `problems`.
 
 ## Open issues
+- If the bin is full and another program removes the file after the question, the oldest item is already deleted forever when the error comes, because room is made first.
 - The first question after a scan reads all code, web and Markdown files. 600 new small files took 4 seconds on this computer, almost all of it for opening them, so the window should not wait for it in its main thread.
 - A file that was locked when the graph was built is tried again only after the next change or scan.
 - The preview of auto-organize does not say that some files could not be read. `state.links.problems` has them.

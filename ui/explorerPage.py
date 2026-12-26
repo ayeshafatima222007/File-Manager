@@ -8,8 +8,9 @@ from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel
 from algorithms.treeTraversal import collectFiles, countNodes
 from features.explorer import formatSize
 from features.search import searchByPrefix, searchByPrefixAndType, searchByType
+from ui.deleteFlow import startDelete
 from ui.display import colorOf, dateText, dotIcon, kindOf
-from ui.widgets import ShareBarDelegate, StatCard, makeCard, shareRole
+from ui.widgets import SelectionBar, ShareBarDelegate, StatCard, makeCard, shareRole
 
 # table columns
 nameColumn, kindColumn, sizeColumn, shareColumn, dateColumn = 0, 1, 2, 3, 4
@@ -39,9 +40,14 @@ class ExplorerPage(QWidget):
         self.skippedButton.setObjectName("quiet")
         self.table = QTableWidget(0, 5)
         self.buildTable()
+        self.selectionBar = SelectionBar()
+        self.extraLayout = QHBoxLayout()             # the row under the table, for more buttons later
+        self.extraLayout.addWidget(self.selectionBar, 1)
         self.buildLayout()
         self.searchBox.textChanged.connect(lambda text: self.refresh())
         self.typeBox.textChanged.connect(lambda text: self.refresh())
+        self.table.itemSelectionChanged.connect(self.showSelection)
+        self.selectionBar.button.clicked.connect(self.removeClicked)
         self.table.cellDoubleClicked.connect(self.rowOpened)
         self.skippedButton.clicked.connect(self.showSkipped)
 
@@ -82,6 +88,7 @@ class ExplorerPage(QWidget):
         searchRow.addWidget(self.typeBox)
         inside.addLayout(searchRow)
         inside.addWidget(self.table)
+        inside.addLayout(self.extraLayout)
         skippedRow = QHBoxLayout()
         skippedRow.addWidget(self.skippedLabel)
         skippedRow.addWidget(self.skippedButton)
@@ -140,6 +147,8 @@ class ExplorerPage(QWidget):
 
     def fillTable(self, nodes, showPath, total):
         # total is the size that a full bar stands for
+        self.table.clearSelection()                  # or another file would be selected in the same row
+        self.table.setCurrentCell(-1, -1)
         self.nodes = []
         self.table.setRowCount(len(nodes))
         isDark = self.window.colors.isDark
@@ -160,6 +169,10 @@ class ExplorerPage(QWidget):
                     item.setData(shareRole, node.size / total if total > 0 else 0.0)
                 self.table.setItem(row, column, item)
             row += 1
+        self.showSelection()
+
+    def showSelection(self):
+        self.selectionBar.showNode(self.selectedNode())
 
     def showSkippedCount(self, count):
         self.skippedLabel.setText(str(count) + " item(s) could not be read")
@@ -168,10 +181,18 @@ class ExplorerPage(QWidget):
 
     # ---------------- the user acts ----------------
     def selectedNode(self):
+        # The node of the selected row, or None. The current row alone is not enough: after
+        # Ctrl and a click the row is not selected any more, but Qt still calls it current
         row = self.table.currentRow()
-        if row < 0 or row >= len(self.nodes):
+        if not self.table.selectedItems() or row < 0 or row >= len(self.nodes):
             return None
         return self.nodes[row]
+
+    def removeClicked(self):
+        try:
+            startDelete(self.window, self.selectedNode())
+        except (OSError, ValueError) as error:
+            self.window.showError(str(error))
 
     def rowOpened(self, row, column):
         try:
