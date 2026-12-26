@@ -6,7 +6,9 @@ For the next Claude Code session. Everything here was checked in the code.
 - **Stage 0 (done):** `.gitignore`; `tools/makeSampleFolder.py` (builds `demo_folder/` from `sample_folder/`); `Explorer.forgetFolder`, called by `AppState.onRemoved`; drive root paths such as `C:/` work in `cleanPath`, `fillFolder` and `TreeNode.path`. Tests: 214 passed, 1 skipped.
 - **Stage 1 (done):** `core/queue.py`, `tests/testQueue.py` (11 tests), `docs/11Queue.md`. Tests: 225 passed, 1 skipped.
 - **Stage 2 (done):** disk operations in `services/fileSystem.py`, `services/storage.py`, `nameProblem` in `algorithms/fileNames.py`, `docs/12DiskAndStorage.md`. Tests: 287 passed, 2 skipped (new: `tests/testFileOperations.py`, `tests/testStorage.py`, 8 in `tests/testFileNames.py`). A real move from C: to D: was also tried by hand. 
-- **Stage 3 (done):** the bin of Feature 5: `features/safeDelete.py`, `tests/testSafeDelete.py`, `docs/13SafeDelete.md`, small additions in `services/fileSystem.py`, `state.bin` in `AppState`. Tests: 406 passed, 2 skipped. Not built: moving, renaming, undo and history. No window calls the bin yet.
+- **Stage 3 (done):** the bin of Feature 5: `features/safeDelete.py`, `tests/testSafeDelete.py`, `docs/13SafeDelete.md`, small additions in `services/fileSystem.py`, `state.bin` in `AppState`. Tests: 406 passed, 2 skipped.
+- **Stage 4 (done):** moving, renaming, new folders, undo, groups and history: `features/fileActions.py`, `tests/testFileActions.py` (314 tests), `docs/14UndoHistory.md`, `state.history` in `AppState`, `CopyStayedError` in `services/fileSystem.py`. The backend of Feature 5 is complete. Tests: 720 passed, 2 skipped. No window calls it yet.
+- **Stage 5 (done):** the six sorts and the speed comparison: `algorithms/sortPairs.py`, `mergeSort.py`, `radixSort.py`, `quickSort.py`, `simpleSorts.py`, `features/organizer.py` (the comparison only), `preciseTime` in `services/fileSystem.py`, `docs/15Sorting.md`. Tests: 820 passed, 2 skipped (100 new, in `testMergeSort`, `testRadixSort`, `testQuickSort`, `testSimpleSorts` and `testOrganizer`). No window calls it yet.
 
 The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsALinkAsALink`: Windows does not allow symbolic links on this account.
 
@@ -36,7 +38,26 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
   - `itemsToRemoveFor(state, count)`, `removeOldest(state)`, `getBinItems(state)`, `formatBin(state)`.
   - `emptyBin(state)`: returns `(freedBytes, problems)`, with `problems` a list of `(path, reason)`.
   - They call the hooks and change the tree themselves, so do not call the hooks again.
-- `AppState(recentLimit=10, binLimit=50)`: `state.bin` is a `Bin`, empty until `loadBin`.
+- `features/fileActions.py` (all take `state` first, load the history first, and call the hooks themselves):
+  - `loadHistory(state)`: messages for the user. The window must call it at the start, like `loadBin`.
+  - `renameFile(state, node, newName)`, `moveFile(state, node, folder, keepBoth=False)`: return nothing. Read the new name from `node.name`.
+  - `createFolder(state, folder, name)`: returns the new node.
+  - `deleteFile(state, node)`: returns the `BinItem`. Use this and not `moveToBin`, or the delete cannot be undone.
+  - `startGroup(state, label)`, `endGroup(state)`: use `try` and `finally`, because undo is refused while a group is open.
+  - `recordAction(state, action)`: only for work that is not done by the functions above. They record by themselves.
+  - `undo(state)`: returns an object with `label`, `undone` and `problems`, a list of `(path, reason)`.
+  - `canUndo(state)`, `viewHistory(state)` (newest first), `formatHistory(state)`.
+- The sorts, all as `sortName(items, key)`. They return a new list, ascending, and call `key` once per item:
+  - `mergeSort` (stable, any key), `radixSort` (stable, whole numbers only), `quickSort`, `bubbleSort`, `insertionSort`, `selectionSort`. The last three are in `algorithms/simpleSorts.py`.
+  - `radixSort` raises `TypeError` for a decimal, a text, `True` or `False`. For dates use `int(node.modified)`.
+- `features/organizer.py`:
+  - `makeNumbers(count, order)`: `order` is `"random"`, `"sorted"` or `"reversed"`, otherwise `ValueError`.
+  - `compareSortPerformance(numbers)`: a list of `SortResult` (`name`, `seconds`, `complexity`, `sameOrder`), fastest first. `ValueError` for more than 5,000 numbers.
+  - `formatSortResults(results)`: lines of text.
+- `preciseTime()` in `services/fileSystem.py`: only for measuring how long something takes. It is not a date.
+- `tests/sortChecks.py`: the checks that the four sort test files share. It has no tests of its own.
+- `CopyStayedError` in `services/fileSystem.py`: the `OSError` of `movePath` when a folder was fully copied to another drive, but the original could not be fully deleted.
+- `AppState(recentLimit=10, binLimit=50, historyLimit=100)`: `state.bin` is a `Bin`, empty until `loadBin`. `state.history` is a `History`, empty until `loadHistory`.
 - `algorithms/fileNames.py`: `nameProblem(name)` returns `""` if the name is allowed, or a short reason.
 - `services/storage.py`: `saveData(fileName, data)` and `loadData(fileName)`, which returns `(data, problem)`. `fileName` is a plain name such as `bin.json`. Both raise `ValueError` for a bad `fileName`.
 
@@ -51,14 +72,22 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - Bin files without a record become the newest items, with the time of loading as `deletedAt`. Reason: they are then the last to be deleted forever.
 - When a restore worked but `bin.json` cannot be saved, the tree is updated and the error is raised. Reason: the file is back, and `loadBin` drops the old record.
 - When the file of an item is already gone, `removeOldest` and `emptyBin` just drop the record. Reason: a full bin would be stuck.
+- When undo gives a file another name, older actions are followed back in time, through renamed folders, up to the action that gave the file that name. Reason: before that, the name belonged to another file.
+- When an action cannot be undone because of a disk error, older actions of the group on the same path wait too. Reason: undoing them first would break the order.
+- A folder that holds `appData/` cannot be moved or renamed. Reason: the app would lose its bin and its history.
+- The sorts work on pairs of key and item. Reason: `key` is called once per item, and the list of the caller cannot change.
+- Quick sort recurses only into the shorter part. Reason: a test with a worst-case list of 2,000 items goes past the recursion limit otherwise.
 
 ## Do not change
 - The order in `moveToBin` (record, file, tree) and `restoreFile` (file, record, tree): a crash is safe only in this order.
+- The order in `fileActions.py`: history, disk, tree. In undo, `renameInPast` saves the corrected paths before the file moves.
 - `DoublyLinkedList.addBack`, `removeFront`, `clear`, `toList` and `head`: `Queue` is built on them.
 - The method names of `Queue`: they match section 6 of `docs/finalPlan.md`.
 - The `forgetFolder` call in `AppState.onRemoved`: without it, Back and Forward can open a deleted folder.
 - The bin check in `deleteForever`. `removeAll` in the same file has no check, so features must never call it.
 - The order in `moveByCopy`: copy everything, then delete the original.
+- `<=` in `merge` in `algorithms/mergeSort.py`: with `<` merge sort is not stable any more.
+- Merge sort as the first entry of `allSorts` in `features/organizer.py`: the other sorts are checked against it.
 - The `appDataFolder` fixtures in the new tests: without them the tests would write in the real `appData/`.
 
 ## Open issues
@@ -69,3 +98,7 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - If the app stops while a folder is copied from or to another drive, an incomplete copy can stay. The original is still complete.
 - Two windows of the app at the same time would each save their own `bin.json`. Nothing prevents that.
 - If `bin.json` is damaged, `nextId` comes from the files in the bin only, so an ID of an item that already left can be used again.
+- If the user restores an item from the bin list and it comes back under another name, older actions in the history are not corrected, because `restoreFile` does not know the history.
+- Undo knows a file only by its path. If another program puts a different file at that path, undo moves that one.
+- An action that keeps failing on the disk stays on top, and the older groups cannot be undone before it.
+- The history is written again after every action, so a group of many files costs O(n) for each file.

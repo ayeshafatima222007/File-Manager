@@ -335,8 +335,8 @@ Tick a box only when the "Done when" line is true.
 | Heap + Feature 3 | Ayesha | [ ] | [ ] | [ ] |
 | LRU + Feature 4 | Ayesha | [x] | [x] | [ ] |
 | Queue | Uswa | [x] | [x] | [ ] |
-| Feature 5 Safe delete | Uswa | [ ] | [ ] | [ ] |
-| Sorts | Uswa | [ ] | [ ] | [ ] |
+| Feature 5 Safe delete | Uswa | [x] | [x] | [ ] |
+| Sorts | Uswa | [x] | [x] | [ ] |
 | Feature 6 Auto-organize | Uswa | [ ] | [ ] | [ ] |
 | Graph + Feature 7 | Uswa | [ ] | [ ] | [ ] |
 | Feature 8 Advisor | Uswa | [ ] | [ ] | [ ] |

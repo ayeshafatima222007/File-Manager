@@ -33,6 +33,12 @@ def currentTime():
     return time.time()
 
 
+def preciseTime():
+    # A precise clock in seconds, to measure how long something takes. It is not a date:
+    # only the difference between two calls means something
+    return time.perf_counter()
+
+
 # ---------------- comparing paths ----------------
 def truePath(path):
     # The true place of path with every link followed, ready to compare.
@@ -155,6 +161,12 @@ def openInSystem(path):
 
 
 # ---------------- moving and renaming ----------------
+class CopyStayedError(OSError):
+    # A folder was copied to another drive completely, but the original could not be fully
+    # deleted. The copy is then the only complete one, so the caller must not forget it
+    pass
+
+
 def pathExists(path):
     # True if anything has this name, even a link whose target is gone
     return os.path.lexists(cleanPath(path))
@@ -222,8 +234,8 @@ def moveByCopy(old, new):
             return                                   # it is gone after all, so the move is done
         if isFolder:
             # part of the original may be gone, so the copy is the only complete one
-            raise OSError("copied to " + new + ", but the original " + old
-                          + " could not be fully deleted: " + str(error)) from error
+            raise CopyStayedError("copied to " + new + ", but the original " + old
+                                  + " could not be fully deleted: " + str(error)) from error
         undoCopy(new, error)
         raise
 
