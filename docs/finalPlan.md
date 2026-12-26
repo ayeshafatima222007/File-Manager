@@ -334,7 +334,7 @@ Tick a box only when the "Done when" line is true.
 | AVL tree + Feature 2 | Ayesha | [ ] | [ ] | [ ] |
 | Heap + Feature 3 | Ayesha | [ ] | [ ] | [ ] |
 | LRU + Feature 4 | Ayesha | [x] | [x] | [ ] |
-| Queue | Uswa | [ ] | [ ] | [ ] |
+| Queue | Uswa | [x] | [x] | [ ] |
 | Feature 5 Safe delete | Uswa | [ ] | [ ] | [ ] |
 | Sorts | Uswa | [ ] | [ ] | [ ] |
 | Feature 6 Auto-organize | Uswa | [ ] | [ ] | [ ] |
