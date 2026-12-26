@@ -38,7 +38,7 @@ Full journey: choose a folder -> look around -> see biggest files and duplicates
 | Hashing | Our own hash map (extensions, duplicates, rules, graph, bin IDs) |
 | Tree, traversal, BST, **AVL** | Folder tree (post-order sizes), file-name index (AVL) |
 | Heap, priority queue, deletion | Biggest files, Cleanup Advisor |
-| Graph, adjacency list, BFS, DFS, topological order, SCC | Dependency check |
+| Graph, adjacency list, BFS, DFS, topological order | Dependency check |
 | Merge, quick, radix, bubble, insertion, selection, bucket sorts | Auto-organize and the sort comparison screen |
 | Prim, Kruskal, Dijkstra, bipartite | **Not used.** They answer no question this project asks |
 
@@ -46,7 +46,7 @@ Changes from the earlier document:
 - **Trie replaced by an AVL tree** (not studied).
 - **Fuzzy search (edit distance) cut** (not studied, and the slowest idea).
 - **Merge sort is the main sort**, and radix sort handles sizes and dates.
-- **Topological order and SCC added** to the dependency check.
+- **Topological order and finding loops with BFS added** to the dependency check.
 
 ---
 
@@ -69,7 +69,7 @@ Changes from the earlier document:
 | Dependency graph | Adjacency list in both directions (uses / used by), stored with our hash map | O(V + E) space | Matrix O(V²) |
 | What breaks if I delete X | BFS on the "used by" direction | O(V + E) | |
 | Loops and safe delete order | Topological sort (Kahn) | O(V + E) | |
-| Loop groups | SCC (Tarjan) | O(V + E) | |
+| Loop groups | Two BFS runs from a stuck file: along "uses" and along "used by" | O(V + E) without a loop, O(S * (V + E)) at worst, S = files that Kahn could not order | |
 | Cleanup Advisor | Max-heap + greedy | O(n log n) | Re-sorting after every pick |
 
 ---
@@ -97,7 +97,7 @@ Project-3/
 │   ├── radixSort.py
 │   ├── simpleSorts.py        # bubble, insertion, selection
 │   ├── fileNames.py           # file extension helpers
-│   └── graphAlgorithms.py    # BFS, DFS, topological sort, SCC
+│   └── graphAlgorithms.py    # BFS, DFS, topological sort, loops
 ├── services/                  # the only place os, shutil, json are used
 │   ├── fileSystem.py         # scan, move, rename, delete
 │   ├── fileHash.py           # partial and full SHA-256 (uses hashlib)
@@ -180,7 +180,7 @@ Uswa must be able to use these without changing their insides.
 ### Feature 7: Dependency check (Uswa)
 - **Structures:** graph (adjacency lists, both directions), queue, hash map.
 - **Functions:** `buildGraph()`, `extractLinks(file)`, `findAffectedFiles(file)`, `findCycles()`, `safeDeleteOrder()`, `showLinks(file)`.
-- **How:** read `.py` files for simple same-folder `import` lines, and `.html` and `.md` files for `src`, `href` and link targets. Keep only links that point to files inside the scanned folder. BFS on the "used by" direction lists what would break. Topological sort (Kahn) gives a safe deletion order and detects loops. Tarjan SCC lists the files in each loop. Draw only the selected file and its direct links. Rebuild links after a move or rename. Use iterative DFS or raise the recursion limit.
+- **How:** read `.py` files for simple same-folder `import` lines, and `.html` and `.md` files for `src`, `href` and link targets. Keep only links that point to files inside the scanned folder. BFS on the "used by" direction lists what would break. Topological sort (Kahn) gives a safe deletion order and detects loops. Two BFS runs, along "uses" and along "used by", list the files in each loop. Draw only the selected file and its direct links. Rebuild links after a move or rename. Use iterative DFS or raise the recursion limit.
 - **Limit to know:** works for code, HTML and notes. A folder of photos has no links.
 - **Done when:** the warning lists the right files, a loop is found and does not freeze the app, and files without links delete normally.
 
@@ -240,7 +240,7 @@ Uswa must be able to use these without changing their insides.
 | Order | Work |
 |---|---|
 | 4 | Feature 6: preview, organize by type and date, comparison screen |
-| 5 | Graph and Feature 7: links, BFS, topological sort, SCC, warning dialog |
+| 5 | Graph and Feature 7: links, BFS, topological sort, finding loops, warning dialog |
 
 **Day 3 midday**
 
@@ -267,7 +267,7 @@ Uswa must be able to use these without changing their insides.
 2. The sort comparison screen: print the times to the console, or time only three sorts.
 3. Organize by date: keep organize by type.
 4. `searchContains`.
-5. The SCC listing: keep the topological sort for loop detection.
+5. The list of files in each loop: keep the topological sort for loop detection.
 
 **Never cut:** Feature 5 (undo) and the dependency warning. The demo story depends on them.
 
@@ -300,7 +300,7 @@ Choose a target that suits your files. If they add up to 80 MB, ask for 50 MB.
 - **Why merge sort and radix sort?** Merge sort has no bad case. Sizes and dates are whole numbers, so radix sort avoids comparisons and is O(d·n).
 - **Why can't a tree store dependencies?** An item in a tree has one parent. A file can be used by many files, and files can use each other in a loop. Only a graph stores that.
 - **How do you find what breaks?** BFS from the file along the "used by" arrows. O(V + E).
-- **How do you find a loop?** Kahn's topological sort cannot finish if there is a loop. Tarjan SCC lists the files in it.
+- **How do you find a loop?** Kahn's topological sort cannot finish if there is a loop. Two BFS runs from a file that is left, along "uses" and along "used by", list the files in it: they are the ones in both results. O(V + E) without a loop, O(S * (V + E)) at worst, where S is the number of files left.
 - **Does the Advisor always find the best list?** No. Greedy is fast and easy to explain but not guaranteed best, so the user reviews the list.
 - **Why an LRU cache for ten files?** The speed gain is tiny at ten, but the design stays O(1) with thousands.
 - **Is the space free as soon as I delete?** No. The file is in our bin so it can be restored. It is freed when the bin is emptied.
@@ -337,8 +337,8 @@ Tick a box only when the "Done when" line is true.
 | Queue | Uswa | [x] | [x] | [ ] |
 | Feature 5 Safe delete | Uswa | [x] | [x] | [ ] |
 | Sorts | Uswa | [x] | [x] | [ ] |
-| Feature 6 Auto-organize | Uswa | [ ] | [ ] | [ ] |
-| Graph + Feature 7 | Uswa | [ ] | [ ] | [ ] |
+| Feature 6 Auto-organize | Uswa | [x] | [x] | [ ] |
+| Graph + Feature 7 | Uswa | [x] | [x] | [ ] |
 | Feature 8 Advisor | Uswa | [ ] | [ ] | [ ] |
 
 | Milestone | Done |

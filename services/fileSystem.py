@@ -27,6 +27,9 @@ def cleanPath(path):
 # Always read it when it is needed, never copy it, so the tests can replace it
 appDataFolder = cleanPath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "appData"))
 
+# A larger file is not read as text: it would be slow and fill the memory
+largestText = 5 * 1024 * 1024        # bytes
+
 
 def currentTime():
     # The time now, in seconds since 1970, like the modified dates of the files
@@ -158,6 +161,19 @@ def readNode(path):
     node = TreeNode(name, isFolder=True, modified=info.st_mtime)
     fillFolder(node, full, skipped)
     return node, skipped
+
+
+def readText(path):
+    # The text of a file. Only reads it, never runs it. O(n) for n bytes
+    # UTF-8, or UTF-16 if the file starts with the mark (BOM) of UTF-16.
+    # Bytes that cannot be decoded become the sign U+FFFD, so a strange file cannot crash us
+    with open(path, "rb") as f:
+        data = f.read(largestText + 1)               # one byte more shows that it is too large
+    if len(data) > largestText:
+        raise ValueError(path + " is larger than 5 MB")
+    if data.startswith(b"\xff\xfe") or data.startswith(b"\xfe\xff"):
+        return data.decode("utf-16", errors="replace")
+    return data.decode("utf-8-sig", errors="replace")        # -sig drops the BOM if there is one
 
 
 def openInSystem(path):

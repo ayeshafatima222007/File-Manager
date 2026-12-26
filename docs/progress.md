@@ -10,6 +10,8 @@ For the next Claude Code session. Everything here was checked in the code.
 - **Stage 4 (done):** moving, renaming, new folders, undo, groups and history: `features/fileActions.py`, `tests/testFileActions.py` (314 tests), `docs/14UndoHistory.md`, `state.history` in `AppState`, `CopyStayedError` in `services/fileSystem.py`. The backend of Feature 5 is complete. Tests: 720 passed, 2 skipped. No window calls it yet.
 - **Stage 5 (done):** the six sorts and the speed comparison: `algorithms/sortPairs.py`, `mergeSort.py`, `radixSort.py`, `quickSort.py`, `simpleSorts.py`, `features/organizer.py` (the comparison only), `preciseTime` in `services/fileSystem.py`, `docs/15Sorting.md`. Tests: 820 passed, 2 skipped (100 new, in `testMergeSort`, `testRadixSort`, `testQuickSort`, `testSimpleSorts` and `testOrganizer`). No window calls it yet.
 - **Stage 6 (done):** the backend of auto-organize: rules, preview and organizing in `features/organizer.py`, `monthOf` and `namesIn` in `services/fileSystem.py`, `newName` and `removeNewFolder` in `features/fileActions.py`, `docs/16AutoOrganize.md`. Tests: 915 passed, 2 skipped (95 new). No window calls it yet.
+- **Stage 7 (done):** the graph and its algorithms: `core/graph.py`, `algorithms/graphAlgorithms.py`, `docs/17Graph.md`. Tests: 949 passed, 2 skipped (34 new, in `testGraph` and `testGraphAlgorithms`).
+- **Stage 8 (done):** the backend of the dependency check: `algorithms/linkFinder.py`, `features/dependencyCheck.py`, `readText` in `services/fileSystem.py`, `state.links` in `AppState`, the warnings in `previewOrganize`, `docs/18DependencyCheck.md`. Tests: 1128 passed, 2 skipped (179 new, in `testLinkFinder`, `testDependencyCheck`, `testOrganizer` and `testFileOperations`). No window calls it yet.
 
 The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsALinkAsALink`: Windows does not allow symbolic links on this account.
 
@@ -63,6 +65,16 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
   - `organizeByType(state, preview)`, `organizeByDate(state, preview)`: return an object with `moved` and `problems`, a list of `(path, reason)`. `ValueError` if anything changed since the preview.
 - `services/fileSystem.py`: `monthOf(modified)` gives `2026-12` or an empty text. `namesIn(path)` gives the names in a folder, or `[]` if it does not exist.
 - `preciseTime()` in `services/fileSystem.py`: only for measuring how long something takes. It is not a date.
+- `core/graph.py`, class `Graph` (nodes are texts): `addNode(f)`, `addEdge(a, b)` ("a uses b"), `removeNode(f)`, `hasNode(f)`, `nodes()` (hash map order), `uses(f)`, `usedBy(f)` (copies, `ValueError` for an unknown node), `nodeCount`, `edgeCount` (attributes).
+- `algorithms/graphAlgorithms.py`: `breadthFirst(start, nextOf)` gives `Reached` objects (`node`, `steps`, `cameFrom`) without `start`. `depthFirst(start, nextOf)` gives nodes, `start` first. `nextOf` is `graph.uses` or `graph.usedBy`. `deleteOrder(graph)` returns `(order, stuck)`. `findLoops(graph)` returns a list of lists of nodes.
+- `algorithms/linkFinder.py`: `pythonImports(text)`, `webLinks(text)`, `markdownLinks(text)` give raw targets. `cleanTarget(target)` gives a relative path or an empty text.
+- `services/fileSystem.py`: `readText(path)`. `ValueError` above 5 MB, `OSError` if it cannot be opened.
+- `features/dependencyCheck.py` (all take `state` first and build the graph if needed. `ValueError` for a node that is not in the open folder):
+  - `formatWarning(state, node)`: lines for the dialog, empty if all is fine. The window calls it before `deleteFile`, which does not check by itself.
+  - `findAffectedFiles(state, node)`: `AffectedFile` objects (`node`, `steps`, `through`). `node` can be a folder.
+  - `extractLinks(state, node)`, `findCycles(state)`, `safeDeleteOrder(state)` (`(order, stuck)`): tree nodes.
+  - `showLinks(state, node)`: an object with `node`, `uses`, `usedBy`. `usedByText(state, node)`, `formatLinks(state, node)`, `formatCycles(state)`: text.
+  - `state.links`: `graph`, `isReady`, `problems` (list of `(path, reason)`). Read them only after one of the functions above, because the hooks only set `isReady` to `False`.
 - `tests/sortChecks.py`: the checks that the four sort test files share. It has no tests of its own.
 - `CopyStayedError` in `services/fileSystem.py`: the `OSError` of `movePath` when a folder was fully copied to another drive, but the original could not be fully deleted.
 - `AppState(recentLimit=10, binLimit=50, historyLimit=100)`: `state.bin` is a `Bin`, empty until `loadBin`. `state.history` is a `History`, empty until `loadHistory`.
@@ -87,6 +99,9 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - Quick sort recurses only into the shorter part. Reason: a test with a worst-case list of 2,000 items goes past the recursion limit otherwise.
 - The preview keeps the names on the disk (`namesOnDisk`). Reason: a file that another program added is not in the tree, but it must still stop the run.
 - When the first file of a new folder fails, the folder is removed at once, not at the end. Reason: `createFolder` is then still the newest action, so it can leave the history too.
+- Loops are found with BFS, not with Tarjan. Reason: we did not study Tarjan. `stuck` of `deleteOrder` also holds files that a loop uses, so only `findLoops` tells what is in a loop.
+- For a folder, BFS starts at a point that is not a file and leads to all deleted files. Reason: one BFS is enough, and the steps are the smallest ones.
+- A `<!--` that never ends is not a comment. Reason: a warning too many is better than a missing one.
 
 ## Do not change
 - The order in `moveToBin` (record, file, tree) and `restoreFile` (file, record, tree): a crash is safe only in this order.
@@ -99,10 +114,14 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - `<=` in `merge` in `algorithms/mergeSort.py`: with `<` merge sort is not stable any more.
 - Merge sort as the first entry of `allSorts` in `features/organizer.py`: the other sorts are checked against it.
 - `isSamePreview` in `features/organizer.py` also compares `warning`. So warnings must be filled inside `previewOrganize`, or every run is refused.
+- In `graphAlgorithms.py`, ask for the list of a node once per search: `uses` and `usedBy` copy it, so asking again breaks O(V + E).
+- The check of `rootPath` in `makeReady`: undo can rename the open folder itself, and no hook is called for that.
 - The `appDataFolder` fixtures in the new tests: without them the tests would write in the real `appData/`.
 
 ## Open issues
-- The dependency warnings in the preview of auto-organize are still missing: `warning` is always empty.
+- The first question after a scan reads all code, web and Markdown files. 600 new small files took 4 seconds on this computer, almost all of it for opening them, so the window should not wait for it in its main thread.
+- A file that was locked when the graph was built is tried again only after the next change or scan.
+- The preview of auto-organize does not say that some files could not be read. `state.links.problems` has them.
 - Auto-organize moves only files that the tree knows. A file that another program added after the scan is not in the preview until the next scan.
 - `docs/finalPlan.md` tells us to call `syncAfterChange`, but no such function exists. The real hooks are `onAdded`, `onRemoved`, `onRenamed` and `onMoved` on `AppState`.
 - The PyQt window is not built: `ui/` holds only `__init__.py`.
@@ -115,3 +134,4 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - Undo knows a file only by its path. If another program puts a different file at that path, undo moves that one.
 - An action that keeps failing on the disk stays on top, and the older groups cannot be undone before it.
 - The history is written again after every action, so a group of many files costs O(n) for each file. Organizing 200 files took 1 second and 600 files 6.7 seconds, so the window should not wait for it in its main thread.
+- `findLoops` is slow when a loop uses a long chain of files: 200 files took 1 second and 400 files 4.5 seconds. Every file of the chain is stuck and needs two BFS runs.

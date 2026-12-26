@@ -11,6 +11,7 @@ from algorithms.quickSort import quickSort
 from algorithms.radixSort import radixSort
 from algorithms.simpleSorts import bubbleSort, insertionSort, selectionSort
 from core.hashMap import HashMap
+from features.dependencyCheck import usedByText
 from features.explorer import isInside
 from features.fileActions import (createFolder, endGroup, joinPath, lastName, moveFile, removeNewFolder,
                                   startGroup)
@@ -54,7 +55,7 @@ class PlannedMove:
         self.folderName = folderName     # the folder it goes to, inside the chosen folder
         self.newName = newName           # the name it gets there
         self.isRenamed = isRenamed       # True if its own name is taken there
-        self.warning = ""                # Feature 7 will fill it
+        self.warning = ""                # which files use it, or an empty text
 
 
 class OrganizePreview:
@@ -121,7 +122,8 @@ def lowerFolder(move):
 # ---------------- the preview ----------------
 def previewOrganize(state, folder, mode):
     # What organizing would do. Changes nothing. mode is "type" or "date".
-    # O(n log n) for n files, because of the sort by name
+    # O(n log n) for n files, because of the sort by name. If the graph of the links is out of
+    # date, it is built first, and that can read files
     if mode != "type" and mode != "date":
         raise ValueError("unknown way to organize: " + str(mode))
     if not isInside(folder, state.explorer.root):
@@ -145,6 +147,8 @@ def previewOrganize(state, folder, mode):
             moves.append(PlannedMove(node, folderForType(rules, node.name), node.name, False))
         preview.moves = mergeSort(moves, lowerFolder)        # stable: still by name inside a folder
     chooseNames(preview, onDisk)
+    for move in preview.moves:
+        move.warning = usedByText(state, move.node)          # here, because isSamePreview compares it
     return preview
 
 

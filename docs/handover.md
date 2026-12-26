@@ -84,7 +84,7 @@ The hook updates the AVL tree, the hash map, the recent panel and the folder siz
 
 **Day 3 morning**
 4. Feature 6: preview, organize by type and date, comparison screen.
-5. Graph and Feature 7: links between files (adjacency lists both directions), BFS for affected files, Kahn's topological sort for loops and a safe delete order, Tarjan SCC for loop groups, warning dialog.
+5. Graph and Feature 7: links between files (adjacency lists both directions), BFS for affected files, Kahn's topological sort for loops and a safe delete order, BFS to find the files of each loop, warning dialog.
 
 **Day 3 midday**
 6. Feature 8, the Advisor: score, max-heap (our `Heap`), greedy loop, review screen. It must always keep one copy of each duplicate group.

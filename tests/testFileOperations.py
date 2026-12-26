@@ -8,7 +8,8 @@ import pytest
 
 from services import fileSystem
 from services.fileSystem import (binPath, cleanPath, currentTime, deleteForever, freePath, listBin, makeFolder,
-                                 monthOf, movePath, namesIn, partsInside, pathExists, readNode, removeEmptyFolder, scanFolder)
+                                 monthOf, movePath, namesIn, partsInside, pathExists, readNode, readText,
+                                 removeEmptyFolder, scanFolder)
 
 oldDate = 1_600_000_000              # a fixed date in 2020, in seconds
 onWindows = os.name == "nt"
@@ -611,3 +612,31 @@ def testNamesIn(base):
     makeFile(base, "docs/deep.txt")
     assert sorted(namesIn(base)) == ["A.txt", "docs"]
     assert not pathExists(base + "/missing")
+
+
+# ---------------- readText ----------------
+@pytest.mark.parametrize("content, text", [
+    (b"", ""), (b"import a\r\n", "import a\r\n"), ("\u00fcber".encode("utf-8"), "\u00fcber"),
+    (b"\xef\xbb\xbfabc", "abc"), (b"\xef\xbb\xbf", ""), (b"\xff\xfea\x00b\x00", "ab"), (b"\xfe\xff\x00a\x00b", "ab"),
+    (b"a\xffb", "a\ufffdb"), (b"\xff\xfea\x00b", "a\ufffd"), (b"a\x00b", "a\x00b")])
+def testReadText(base, content, text):
+    path = makeFile(base, "a.md", content)
+    before = os.stat(path).st_mtime_ns
+    assert readText(path) == text
+    assert readFile(path) == content and os.stat(path).st_mtime_ns == before
+
+
+def testReadTextHasALimit(base):
+    path = makeFile(base, "a.md", b"a" * (5 * 1024 * 1024))
+    assert len(readText(path)) == 5 * 1024 * 1024
+    with open(path, "ab") as f:
+        f.write(b"a")
+    with pytest.raises(ValueError, match="5 MB"):
+        readText(path)
+
+
+def testReadTextThatCannotBeOpened(base):
+    with pytest.raises(FileNotFoundError):
+        readText(base + "/missing.md")
+    with pytest.raises(OSError):
+        readText(base)

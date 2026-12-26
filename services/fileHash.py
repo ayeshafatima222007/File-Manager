@@ -1,6 +1,6 @@
 # File hashing service: reads file content from disk and makes a SHA-256 fingerprint.
 # Same content always gives the same fingerprint, whatever the file is called.
-# This is the only place that opens files to read their content.
+# It reads the bytes of a file. The text of a file is read by readText in fileSystem.py.
 
 import hashlib
 

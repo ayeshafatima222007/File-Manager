@@ -6,6 +6,7 @@
 #   recent     LRU cache of recently opened files (Feature 4)
 #   bin        deleted files (Feature 5). Empty until loadBin reads it from the disk
 #   history    what Undo can take back (Feature 5). Empty until loadHistory reads it
+#   links      which files use each other (Feature 7). Built only when it is needed
 #
 # Whenever a file or folder is added, removed, renamed or moved, the code that did it
 # must call the matching on... method below, so the indexes never go out of date.
@@ -15,6 +16,7 @@ from core.hashMap import HashMap
 from core.lruCache import LRUCache
 from algorithms.fileNames import extensionOf
 from algorithms.treeTraversal import collectNodes, findByPath
+from features.dependencyCheck import Links
 from features.explorer import Explorer
 from features.fileActions import History
 from features.safeDelete import Bin
@@ -28,6 +30,7 @@ class AppState:
         self.recent = LRUCache(recentLimit)
         self.bin = Bin(binLimit)                     # a new scan does not change it
         self.history = History(historyLimit)         # and neither this
+        self.links = Links()
 
     # ---------------- loading ----------------
     def scan(self, path):
@@ -37,6 +40,7 @@ class AppState:
         for node in self.recent.getAll():
             oldPaths.append(node.path())             # newest first
         self.explorer.scanFolder(path)
+        self.links.clear()                           # read every file again
         self.buildIndexes()
         self.restoreRecent(oldPaths)
 
@@ -71,12 +75,14 @@ class AppState:
     # ---------------- keeping in step ----------------
     def onAdded(self, node):
         # Call after node (and anything inside it) was added to the tree
+        self.links.isReady = False                   # built again when somebody asks
         for n in collectNodes(node):
             self.indexNode(n)
         self.explorer.refreshSizes()
 
     def onRemoved(self, node):
         # Call after node (and anything inside it) was taken out of the tree
+        self.links.isReady = False
         for n in collectNodes(node):
             self.unindexNode(n, n.name)
             self.recent.remove(id(n))                # a deleted file leaves the panel
@@ -85,13 +91,15 @@ class AppState:
 
     def onRenamed(self, node, oldName):
         # Call after node.name was changed from oldName to its new name
+        self.links.isReady = False
         self.unindexNode(node, oldName)
         self.indexNode(node)
         self.explorer.refreshSizes()
 
     def onMoved(self, node, oldParent):
         # Names do not change when a file moves, so the indexes stay right.
-        # Only the folder sizes change.
+        # Only the folder sizes and the links change.
+        self.links.isReady = False
         self.explorer.refreshSizes()
 
     # ---------------- inside work ----------------

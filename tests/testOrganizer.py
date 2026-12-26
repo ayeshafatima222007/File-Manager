@@ -3,8 +3,8 @@ import shutil
 import time
 import pytest
 
-from features import organizer
-from features.fileActions import canUndo, createFolder, endGroup, renameFile, startGroup, viewHistory
+from features import dependencyCheck, organizer
+from features.fileActions import canUndo, createFolder, endGroup, renameFile, startGroup, undo, viewHistory
 from features.organizer import (PlannedMove, SortResult, compareSortPerformance, folderForDate, folderForType,
                                 formatPreview, formatSortResults, makeNumbers, makeRules, organizeByDate,
                                 organizeByType, previewOrganize)
@@ -714,3 +714,64 @@ def testACopyOfTheSampleFolder(tmp_path):
     undoClean(state, 31)
     assert snapshot(state) == before
     checkInStep(state)
+
+
+# ---------------- the warnings of the dependency check ----------------
+def linked(tmp_path):
+    folder = cleanPath(str(tmp_path / "small"))
+    makeFile(folder, "helper.py", b"")
+    makeFile(folder, "main.py", b"import helper")
+    makeFile(folder, "app.py", b"import helper, main")
+    makeFile(folder, "photo.jpg", b"")
+    makeFile(folder, "web/index.html", b"<img src='../photo.jpg'>")
+    return folder, openState(folder)
+
+
+@pytest.mark.parametrize("mode", ["type", "date"])
+def testPreviewWarnsAboutFilesThatOthersUse(tmp_path, mode):
+    folder, state = linked(tmp_path)
+    p = preview(state, mode)
+    warnings = {m.node.name: m.warning for m in p.moves}
+    assert warnings == {"helper.py": "used by app.py, main.py", "main.py": "used by app.py", "app.py": "",
+                        "photo.jpg": "used by index.html"}
+    assert "    helper.py   Warning: used by app.py, main.py" in formatPreview(p)
+    assert "    app.py" in formatPreview(p)
+
+
+@pytest.mark.parametrize("mode", ["type", "date"])
+def testOrganizingWithWarningsReadsEveryFileOnce(tmp_path, monkeypatch, mode):
+    folder, state = linked(tmp_path)
+    reads = []
+    real = dependencyCheck.readText
+
+    def counted(path):
+        reads.append(path)
+        return real(path)
+    monkeypatch.setattr(dependencyCheck, "readText", counted)
+    before = snapshot(state)
+    p = preview(state, mode)
+    assert len(reads) == 4
+    result = organizers[mode](state, p)
+    assert (result.moved, result.problems) == (4, [])
+    preview(state, mode)                             # the graph is new, but the files are known
+    assert len(reads) == 4
+    checkInStep(state)
+    undo(state)
+    assert snapshot(state) == before
+    assert [m.warning for m in preview(state, mode).moves] == [m.warning for m in p.moves]
+    assert len(reads) == 4
+
+
+def testANewUserOfAFileStopsTheRun(tmp_path):
+    # Another file gets a name that makes a link right, so the user saw an old warning
+    folder, state = small(tmp_path, "a.txt", "web/x.txt")
+    makeFile(folder, "web/x.txt", b"[a](../a.txt)")
+    state.rescan()
+    p = preview(state)
+    assert p.moves[0].warning == ""
+    renameFile(state, find(state, "web/x.txt"), "x.md")
+    before = snapshot(state)
+    with pytest.raises(ValueError, match="changed"):
+        organizeByType(state, p)
+    assert snapshot(state) == before
+    assert preview(state).moves[0].warning == "used by x.md"
