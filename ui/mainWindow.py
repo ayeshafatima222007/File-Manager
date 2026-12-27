@@ -22,6 +22,7 @@ from ui.changeDialogs import FolderDialog, NameDialog
 from ui.confirmDialog import ConfirmDialog
 from ui.display import colorOf, dotIcon, kindOf
 from ui.explorerPage import ExplorerPage
+from ui.linksPage import LinksPage
 from ui.organizePage import OrganizePage
 from ui.sortPage import SortPage
 from ui.spacePage import SpacePage
@@ -84,6 +85,8 @@ class MainWindow(QMainWindow):
         self.addPage("Space and duplicates", self.spacePage)
         self.advisorPage = AdvisorPage(self)
         self.addPage("Cleanup Advisor", self.advisorPage)
+        self.linksPage = LinksPage(self)
+        self.addPage("Links", self.linksPage)
         self.organizePage = OrganizePage(self)
         self.addPage("Organize", self.organizePage)
         self.sortPage = SortPage(self)

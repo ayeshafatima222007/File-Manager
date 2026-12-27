@@ -10,7 +10,7 @@ from features.explorer import formatSize, isInside
 from features.organizer import countText
 from features.safeDelete import parentPath
 from ui.deleteFlow import makeRoom
-from ui.display import colorOf, dotIcon, kindOf
+from ui.display import colorOf, dotIcon, kindOf, shortFolder
 from ui.widgets import ShortLabel, TickDelegate, fillRow, makeCard, makeTable, makeTableCard
 
 megabyte = 1024 * 1024
@@ -167,23 +167,17 @@ class AdvisorPage(QWidget):
         # Setting a tick sends itemChanged, as if the user had clicked. So no signals while we fill
         self.table.blockSignals(True)
         self.table.setRowCount(len(suggestions))
+        root = self.window.state.explorer.root       # None only if there are no suggestions
         for row in range(len(suggestions)):
             suggestion = suggestions[row]
             node = suggestion.node
             folder = parentPath(suggestion.path)
-            fillRow(self.table, row, ["", node.name, self.shortFolder(folder), formatSize(suggestion.size),
+            fillRow(self.table, row, ["", node.name, shortFolder(folder, root.path()), formatSize(suggestion.size),
                                       str(suggestion.score), ", ".join(suggestion.reasons)], sizeColumn)
             self.table.item(row, folderColumn).setToolTip(folder)
             self.table.item(row, nameColumn).setIcon(dotIcon(colorOf(kindOf(node), self.window.colors.isDark)))
             self.table.item(row, tickColumn).setCheckState(tickState(self.ticks[row]))
         self.table.blockSignals(False)
-
-    def shortFolder(self, folder):
-        # The folder below the open one, like "Videos". The full path would be cut off in the table
-        rootPath = self.window.state.explorer.root.path()
-        if folder == rootPath:
-            return "(top folder)"
-        return folder[len(rootPath):].lstrip("/")    # a drive root such as C:/ already ends with a slash
 
     def fillSkipped(self, skipped):
         self.skippedTable.setRowCount(len(skipped))

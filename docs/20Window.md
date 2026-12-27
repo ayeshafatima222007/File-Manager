@@ -7,10 +7,11 @@ Start it from the project folder: `python main.py`.
 - `ui/explorerPage.py`: Feature 1 (folder table) and Feature 2 (search box and type filter).
 - `ui/spacePage.py`: Feature 3 (biggest files and duplicates).
 - `ui/advisorPage.py`: Feature 8, the suggestions of the Cleanup Advisor and moving the ticked files to the bin. See `24AdvisorPage.md`.
+- `ui/linksPage.py`: Feature 7, the table of all files with links in a safe order for deleting, and the loops. `ui/linksPicture.py` draws one file with its direct links. See `25LinksPage.md`.
 - `ui/organizePage.py`: Feature 6, the preview of auto-organize and doing it. See `23OrganizeAndSortPages.md`.
 - `ui/sortPage.py`: Feature 6, the comparison of the six sorts. See `23OrganizeAndSortPages.md`.
 - `ui/binPage.py`: Feature 5, the bin with Restore and Empty bin, and the history. See `22BinAndChanges.md`.
-- `ui/display.py`: turns a node into text for the "Kind" and "Modified" columns, a time into text (`timeText`), a bin item into its original folder (`placeText`), and gives each kind of file its colour (the kinds come from the organizer's rules).
+- `ui/display.py`: turns a node into text for the "Kind" and "Modified" columns, a time into text (`timeText`), a bin item into its original folder (`placeText`), a folder into its short path below the open one (`shortFolder`), and gives each kind of file its colour (the kinds come from the organizer's rules).
 - `ui/theme.py`: the colours (light and dark) and the Qt style sheet.
 - `ui/widgets.py`: `makeCard`, `StatCard`, `ShortLabel` (one line, long text gets dots and a tooltip), `SelectionBar`, the bar that shows a file's share of the space, `makeTable`, `fillRow`, `makeTableCard`, `markRow` with `MarkDelegate` (a coloured row), `TickDelegate` (draws the tick in a tick box), and `makeChoices` (buttons of which one is chosen).
 - `ui/confirmDialog.py`: `ConfirmDialog`, the question before a delete, before a rename or a move that breaks links, before organizing, or before a cleanup. `askUser` opens it.
@@ -61,6 +62,8 @@ Rules:
 
 `advisorPage.getSuggestions(targetSize)` asks for suggestions, with the target in bytes. `advisorPage.plan` is the shown `CleanupPlan`, or `None`, and `advisorPage.ticks` has `True` or `False` for each suggestion.
 
+`linksPage.result` is the shown `LinksResult`, or `None`, and `linksPage.selected` the node of the selected row, or `None`. `linksPage.selectFile(node)` does what a click in the picture does.
+
 The explorer page and the space page have a row called `extraLayout`: under the table on the explorer page, under the lists on the space page. It holds the `selectionBar`, and on the explorer page also New folder, Rename and Move. More buttons can be added with `extraLayout.addWidget(button)`.
 
 `SelectionBar` shows what is selected, for example `helper.py selected`, with the size, and has the red button `bar.button`. `bar.showNode(node)` fills it. With `None` it says "Select a file or folder", and the button is disabled.
@@ -88,7 +91,7 @@ class MyPage(QWidget):
 ```
 Then in `MainWindow.__init__`: `self.addPage("My page", MyPage(self))`.
 
-Do not keep nodes from an earlier scan. `refresh()` must fill every table again. A page that keeps nodes between two calls of `refresh()` must check there if they are still in the tree, like `planFits` of the Advisor page does.
+Do not keep nodes from an earlier scan. `refresh()` must fill every table again. A page that keeps nodes between two calls of `refresh()` must check there if they are still in the tree, like `planFits` of the Advisor page and `resultFits` of the Links page do.
 
 ## The look
 The style follows LionOrganizer (the reference project): a warm light background with one strong accent, rounded cards, a yellow "can be freed" box, and one fixed colour for each kind of file. Pages should use `makeCard()`, `StatCard` and the object names in `ui/theme.py` (`pageTitle`, `cardTitle`, `muted`, `quiet` for a quiet button, `danger` for the red button, `dangerQuiet` for a red text with a thin red border, `choice` for a button that can stay pressed) so they match. Colours are in `window.colors`. Do not keep this object: the theme button makes a new one. Read `window.colors` each time, like `ShareBarDelegate` does. `danger` is the red, `dangerSoft` the soft red behind warnings and the selection bar, and `dangerText` the text on the red button (dark in the dark theme, because white is hard to read there).
@@ -112,6 +115,8 @@ The tables on the explorer page and all tables from `makeTable` have a smallest 
 | Get suggestions | `suggestCleanup(state, targetSize)` in the background |
 | Tick all, Untick all | only the ticks and the numbers on the page |
 | Move 4 files to the bin | `checkChosen`, `checkUsers` and `hasOtherCopy` in the background, `askUser`, `makeRoom`, then `acceptSuggestions` in the background |
+| Find links | `safeDeleteOrder`, `findCycles` and `showLinks` for every file with a link, in the background |
+| a row or a box on the Links page | `shownNames` and `formatWarning` for this file. The graph is ready, so no file is read |
 | Compare | `makeNumbers` and `compareSortPerformance` in the background. No folder has to be open |
 | Move to bin | `startDelete(window, page.selectedNode())` |
 | Back, Forward | `explorer.goBack()`, `explorer.goForward()`; disabled when `canGoBack` or `canGoForward` is `False` |
@@ -124,6 +129,7 @@ The tables on the explorer page and all tables from `makeTable` have a smallest 
 
 ## Known limits
 - The plan of the Advisor stays after `refresh()`, but not after a new scan, after the cleanup, or after a change of a suggested file.
+- The links stay after `refresh()`, but not after any change of the files or after a new scan. With 1,500 linked files each `refresh()` takes about 1 second for this page.
 - The preview of auto-organize is gone after every `refresh()`, also after a click on the theme button or after a file was opened. The user presses Show preview again.
 - A folder in the search results opens only if it is inside the folder being shown. Opening one from another place needs a "go to folder" function in `Explorer`, which does not exist.
 - The type filter is a text box, not a list.

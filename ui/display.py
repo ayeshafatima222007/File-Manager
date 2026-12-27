@@ -61,6 +61,13 @@ def placeText(item):
     return parentPath(item.originalPath)
 
 
+def shortFolder(folder, rootPath):
+    # The folder below the open one, like "Videos". The full path would be cut off in a table
+    if folder == rootPath:
+        return "(top folder)"
+    return folder[len(rootPath):].lstrip("/")        # a drive root such as C:/ already ends with a slash
+
+
 def typeText(node):
     return kindOf(node)
 

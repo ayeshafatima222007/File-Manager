@@ -19,6 +19,7 @@ For the next Claude Code session. Everything here was checked in the code.
 - **Stage 11 (done):** the bin, the history, rename, move, new folder and the theme button: `ui/binPage.py`, `ui/changeFlow.py`, `ui/changeDialogs.py`, `docs/22BinAndChanges.md`. Fixed: in the smallest window the last columns of the explorer table were cut off. Tests: 1355 passed, 2 skipped (84 new, in `tests/testTheme.py`, `tests/testBinPage.py` and `tests/testChangeFlow.py`).
 - **Stage 12 (done):** the pages for auto-organize and for the sort comparison: `ui/organizePage.py`, `ui/sortPage.py`, `docs/23OrganizeAndSortPages.md`. `makeTable`, `fillRow` and `makeTableCard` moved from `ui/binPage.py` to `ui/widgets.py`. Tests: 1411 passed, 2 skipped (56 new: 39 in `tests/testOrganizePage.py`, 17 in `tests/testSortPage.py`). The page for links is still to be added with `addPage`.
 - **Stage 13 (done):** the page of the Cleanup Advisor: `ui/advisorPage.py`, `TickDelegate` in `ui/widgets.py`, the tick boxes and the disabled button of the yellow card in `ui/theme.py`, `docs/24AdvisorPage.md`. Tests: 1455 passed, 2 skipped (44 new, in `tests/testAdvisorPage.py`). `tests/testOrganizePage.py` and `tests/testSortPage.py` now find their page with `window.stack.indexOf(page)` and not with a row number, so a new page does not break them. Only the list of page names in `testThePagesDoNotMakeTheWindowHigher` needs every new page. The page for links is the next one.
+- **Stage 14 (done):** the page for the links: `ui/linksPage.py`, `ui/linksPicture.py`, `docs/25LinksPage.md`. `shortFolder` moved from `ui/advisorPage.py` to `ui/display.py`. Tests: 1498 passed, 2 skipped (43 new, in `tests/testLinksPage.py`). **All pages of the plan exist now.** Still to do: the README and the demo.
 
 The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsALinkAsALink`: Windows does not allow symbolic links on this account.
 
@@ -104,9 +105,11 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - `ui/binPage.py`: `BinPage` with `selectedItem()`, `None` after every `refresh()`.
 - `ui/organizePage.py`: `OrganizePage` with `preview` (the shown `OrganizePreview`, or `None`) and `groups` (its moves, one list for each target folder). `window.organizePage`.
 - `ui/advisorPage.py`: `AdvisorPage` with `plan` (the shown `CleanupPlan`, or `None`), `ticks` (`True` or `False` for each suggestion), `chosen()`, and `getSuggestions(targetSize)` in bytes. `window.advisorPage`.
+- `ui/linksPage.py`: `LinksPage` with `result` (the shown `LinksResult`, or `None`), `nodes` (the node of every row), `selected` (a node or `None`), `selectFile(node)`. `collectLinks(state)` makes a `LinksResult` in the worker thread. `window.linksPage`.
+- `ui/linksPicture.py`: `LinksPicture` with `showFile(links, shown)`, the signal `fileClicked(node)`, and `boxes`, a list of `Box` (`area`, `node`, `text`, `side`, `tip`, `isBoth`). `node` is `None` for "and 7 more".
 - `ui/sortPage.py`: `SortPage` with `results`, the `SortResult` list of the last comparison. It stays after `refresh()`. `window.sortPage`.
 - `ui/widgets.py`: `makeTable(titles, widths)`, `fillRow(table, row, values, numberColumn)`, `makeTableCard(title, hint, table, buttons)`, `markRow(table, row, color)` (the table needs a `MarkDelegate`), `TickDelegate(parent)` (for a column with tick boxes), `makeChoices(parent, texts)` (a `QButtonGroup`, `checkedId()` is the chosen place).
-- `ui/display.py`: `timeText(seconds)`, `placeText(item)`. `ShareBarDelegate(parent, window)` takes the window now, not the colours.
+- `ui/display.py`: `timeText(seconds)`, `placeText(item)`, `shortFolder(folder, rootPath)`. `ShareBarDelegate(parent, window)` takes the window now, not the colours.
 - `SpacePage.forgetDuplicates()`: `undone` and a restore call it, because a copy can be back that the old search does not know.
 - How to add a page: `docs/20Window.md`.
 
@@ -147,8 +150,13 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - The plan of the Advisor stays after `refresh()` if every suggested file is still at its place. Reason: a failed job or the theme button must not cost the user a reviewed list.
 - A plan without suggestions is dropped at every `refresh()`. Reason: it has no ticks to lose, and an Undo can make "Nothing to suggest" wrong.
 - The folder column of the Advisor starts below the open folder, and the tooltip has the full path. Reason: full paths were cut off so much that they said nothing.
+- The Links page asks `formatWarning` only for the selected file. Reason: for all of 1,500 files it would take from 2 seconds to about 9 minutes, depending on the links.
+- A file on both sides of the picture comes first in its column. Reason: it must not hide in "and 7 more".
+- A double click in the picture goes one file further, not two. Reason: the second click would hit a box of the new picture.
 
 ## Do not change
+- The comparison with `is` in `LinksPage.resultFits`: a delete warning can build the graph again, and then `isReady` is `True` for a new graph.
+- The check of `resultFits` in `LinksPage.rowSelected`: without it an old result could read files in the main thread.
 - The order in `AdvisorPage`: check, ask, make room, move.
 - `blockSignals` in `AdvisorPage.fillTable`: without it, filling the table overwrites the ticks.
 - The checks of `state.bin.loaded` and `state.history.loaded` in `BinPage.refresh`: without them the messages of `loadBin` and `loadHistory` are lost.
@@ -177,8 +185,10 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - **Delete:** `formatWarning`, show it, make room, `deleteFile`. **Make room:** `itemsToRemoveFor(state, count)`, show the items, and after the user confirms `removeOldest` once for each.
 - **Organize:** `previewOrganize`, `formatPreview`, the user confirms, `organizeByType` or `organizeByDate`, show `problems`.
 - **Cleanup:** `suggestCleanup`, show the plan, the user unticks, `checkChosen`, `checkUsers` and `hasOtherCopy`, ask, make room for `len(chosen)`, `acceptSuggestions`, show `problems`.
+- **Links:** `safeDeleteOrder`, `findCycles`, and `showLinks` for each file, in one job. Read `state.links` only after it.
 
 ## Open issues
+- With 1,500 linked files, every `refresh()` takes about 1 second to fill the table of the Links page, also when another page is open. Selecting a file in a loop of about 1,400 files took 0.5 seconds.
 - If another program changes the ticked files after the plan and the bin is full, old items can be deleted forever for files that then stay. The early check looks at the links and the other copies, not at the ticked files on the disk.
 - If two of three copies are ticked and the third one is deleted after the plan, the early check does not notice it, because each ticked copy still sees the other one. The last copy stays, but with a full bin one old item too many is deleted forever.
 - The links inside other files are not corrected after a rename or a move. The window only warns. It also does not warn about the links inside the moved file itself, because `findAffectedFiles` finds only the files that need it.
