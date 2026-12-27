@@ -40,7 +40,7 @@ Dequeue and peek on an empty queue raise an error, so the caller must check `isE
 | Built on | doubly linked list | Python list |
 
 ## Where we use it
-Both are in Feature 7 (dependency check), which is not built yet.
+Both are in `algorithms/graphAlgorithms.py`, for Feature 7 (dependency check).
 - **BFS:** the files waiting to be visited, when we ask "what breaks if I delete this?"
 - **Kahn's topological sort:** the files that are ready to be handled next.
 

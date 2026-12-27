@@ -55,7 +55,7 @@ n = files, s = suggested files, k = files that use one file, c = copies in a gro
 | `pushFiles` | score all files and push them | O(n log n) |
 | `reasonToStay` | last copy, or needed by another file | O(k log k) |
 | `suggestCleanup(state, targetSize)` | the plan | O(n log n), plus reading files for copies and links |
-| `showReasons(plan)` | lines for the review screen | O(s + skipped files) |
+| `showReasons(plan)` | the plan as lines of text. The page does not use it: it shows tables | O(s + skipped files) |
 | `acceptSuggestions(state, plan, chosen)` | move the chosen files to the bin | s moves, and each one saves the bin and the history |
 
 ## Limits

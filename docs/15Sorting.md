@@ -101,7 +101,7 @@ With a sort that is not stable, the names inside a type could be mixed again. Se
 ## The comparison
 - `makeNumbers(count, order)` makes numbers that look like file sizes, in the order `"random"`, `"sorted"` or `"reversed"`. A formula works out each number from the one before it, so the list is the same every time.
 - `compareSortPerformance(numbers)` runs all six on the same list and returns the results, fastest first. It checks each answer against merge sort. More than 5,000 numbers raise `ValueError`, because the O(n^2) sorts would freeze the window.
-- `formatSortResults(results)` makes the lines for the window.
+- `formatSortResults(results)` makes lines of text. The page Sort comparison does not use it: it shows the results in a table.
 
 Real times for 2,000 numbers, in milliseconds. They are from **one run on one computer**, so another run gives other numbers.
 

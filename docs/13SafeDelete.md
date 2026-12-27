@@ -55,7 +55,7 @@ Saving the list is O(n) each time, because the whole file `bin.json` is written 
 A file in the bin without a record (for example when `bin.json` was damaged) becomes an item again. Its ID and name come from its file name, `7_report.pdf`. Its original place is not known, so it cannot be restored by the app, and the message says where it is.
 
 ## Things to know
-- **A full bin refuses the delete.** The window asks the user, calls `removeOldest`, and tries again.
+- **A full bin refuses the delete.** So the window makes room first: it asks the user and calls `removeOldest`, and only then deletes the file.
 - **If the name is taken**, the file comes back as `report (1).pdf`. Nothing is overwritten.
 - **If the folder is gone**, it is created again, with every missing folder above it.
 - **If another folder is open**, the file comes back on the disk only, and our tree does not change.
