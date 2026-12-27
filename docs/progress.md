@@ -16,7 +16,8 @@ For the next Claude Code session. Everything here was checked in the code.
 
 - **Window (done, by Ayesha):** `main.py`, `ui/mainWindow.py`, `ui/explorerPage.py`, `ui/spacePage.py`, `ui/display.py`, `tests/testWindow.py` (35 tests), `docs/20Window.md`. Pages for Features 1 to 4 are finished. Tests: 1233 passed, 2 skipped. One test helper was fixed: `makeJunction` in `tests/testFileOperations.py` now passes backslash paths to `mklink`.
 - **Stage 10 (done):** deleting in the window: `ui/deleteFlow.py`, `ui/confirmDialog.py`, the bar with Move to bin on both pages, the Undo button, `danger` and `dangerQuiet` in `ui/theme.py`, `docs/21DeleteScreens.md`. Fixed: the tables kept the selected row number after they were filled again, so another file was selected. Tests: 1271 passed, 2 skipped (38 new, in `tests/testDeleteFlow.py`). 
-- **Stage 11 (done):** the bin, the history, rename, move, new folder and the theme button: `ui/binPage.py`, `ui/changeFlow.py`, `ui/changeDialogs.py`, `docs/22BinAndChanges.md`. Fixed: in the smallest window the last columns of the explorer table were cut off. Tests: 1355 passed, 2 skipped (84 new, in `tests/testTheme.py`, `tests/testBinPage.py` and `tests/testChangeFlow.py`). The pages for organize, the sort comparison, links and the Advisor are still to be added with `addPage`.
+- **Stage 11 (done):** the bin, the history, rename, move, new folder and the theme button: `ui/binPage.py`, `ui/changeFlow.py`, `ui/changeDialogs.py`, `docs/22BinAndChanges.md`. Fixed: in the smallest window the last columns of the explorer table were cut off. Tests: 1355 passed, 2 skipped (84 new, in `tests/testTheme.py`, `tests/testBinPage.py` and `tests/testChangeFlow.py`).
+- **Stage 12 (done):** the pages for auto-organize and for the sort comparison: `ui/organizePage.py`, `ui/sortPage.py`, `docs/23OrganizeAndSortPages.md`. `makeTable`, `fillRow` and `makeTableCard` moved from `ui/binPage.py` to `ui/widgets.py`. Tests: 1411 passed, 2 skipped (56 new: 39 in `tests/testOrganizePage.py`, 17 in `tests/testSortPage.py`). The pages for links and the Advisor are still to be added with `addPage`.
 
 The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsALinkAsALink`: Windows does not allow symbolic links on this account.
 
@@ -91,7 +92,7 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 
 ## Window interface (`ui/mainWindow.py`)
 - `MainWindow.state` (the one `AppState`), `addPage(title, page)`, `refresh()`, `selectedNode()`, `runInBackground(text, work, whenDone)` (one job at a time, returns `False` if busy), `showError(text)`, `showLines(title, lines)`, `openNode(node)`, `isBusy()`, `startUp()`.
-- `MainWindow.askUser(title, message, items, warnings, yesText)`: `True` only for the yes button. `items` is a list of `(name, folder, sizeText)`. `undoLast()`: what the Undo button does.
+- `MainWindow.askUser(title, message, items, warnings, yesText, isDanger=True)`: `True` only for the yes button. With `isDanger=False` that button is not red. `items` is a list of `(name, folder, sizeText)`. `undoLast()`: what the Undo button does.
 - `ui/deleteFlow.py`: `startDelete(window, node)`, `makeRoom(window, count, whenReady)`. `whenReady` is not called if the user says no or if it fails. `makeRoom` can raise `ValueError` if `count` is more than the bin holds.
 - `ExplorerPage.extraLayout`, `SpacePage.extraLayout`: the row for buttons. `selectionBar` is in it. Both pages have `selectedNode()`, `None` after every `refresh()`.
 - `ui/widgets.py`: `SelectionBar` (`showNode(node)`, `label`, `button`), `ShortLabel` (`showText(text)`, `fullText`).
@@ -100,6 +101,9 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - `ui/deleteFlow.py`: `checkLinks(window, node, whenChecked)` runs the check of the links in the background and calls `whenChecked(isNeeded, lines)`. `warningLines(node, isNeeded, lines)` puts the heading above them.
 - `ui/changeFlow.py`: `startRename(window, node)`, `startMove(window, node)`, `startNewFolder(window, folder)`.
 - `ui/binPage.py`: `BinPage` with `selectedItem()`, `None` after every `refresh()`.
+- `ui/organizePage.py`: `OrganizePage` with `preview` (the shown `OrganizePreview`, or `None`) and `groups` (its moves, one list for each target folder). `window.organizePage`.
+- `ui/sortPage.py`: `SortPage` with `results`, the `SortResult` list of the last comparison. It stays after `refresh()`. `window.sortPage`.
+- `ui/widgets.py`: `makeTable(titles, widths)`, `fillRow(table, row, values, numberColumn)`, `makeTableCard(title, hint, table, buttons)`, `markRow(table, row, color)` (the table needs a `MarkDelegate`), `makeChoices(parent, texts)` (a `QButtonGroup`, `checkedId()` is the chosen place).
 - `ui/display.py`: `timeText(seconds)`, `placeText(item)`. `ShareBarDelegate(parent, window)` takes the window now, not the colours.
 - `SpacePage.forgetDuplicates()`: `undone` and a restore call it, because a copy can be back that the old search does not know.
 - How to add a page: `docs/20Window.md`.
@@ -131,10 +135,16 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - Rename and Move ask for the name or the folder first and show the link warning after it. Reason: Rename anyway can then do the work at once.
 - If some files could not be read, but no file is known to need the item, a rename or a move does not ask. Reason: both can be taken back with Undo.
 - A saved theme that cannot be used gives a line in the status bar and no box. Reason: it is not important enough to stop the user at the start.
+- A click on By type or By month drops the preview. Reason: the cards would show the other way of organizing.
+- After a No the preview stays. Reason: nothing has changed, so it is still right.
+- The line about files that could not be read is shown only if the preview has moves. Reason: without moves `previewOrganize` does not ask for the links, so `state.links.problems` can be old.
+- The text under the sort comparison depends on the chosen order and not on the times. Reason: times change from run to run.
 - `startUp` reads the bin and the history separately. Reason: if one fails, the messages of the other are still shown, and Undo still works.
 
 ## Do not change
 - The checks of `state.bin.loaded` and `state.history.loaded` in `BinPage.refresh`: without them the messages of `loadBin` and `loadHistory` are lost.
+- `OrganizePage.showPreview` never calls `window.refresh()`: `refresh()` drops the preview, so it would vanish at once.
+- `MarkDelegate` paints the background of a marked row before the cell: the style sheet hides a normal cell background.
 - `ShareBarDelegate` keeps the window, not the `Colors` object: after a change of the theme the old object has the old colours.
 - The check of `state.history.loaded` in `showUndo`: without it `refresh()` loads the history before `startUp()`, and its messages are lost.
 - `clearSelection` and `setCurrentCell(-1, -1)` where the tables are filled, and the check of `selectedItems` in `selectedNode`: without them Move to bin could offer a file that nobody chose.
@@ -165,7 +175,7 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - If the bin is full and another program removes the file after the question, the oldest item is already deleted forever when the error comes, because room is made first.
 - The first question after a scan reads all code, web and Markdown files. 600 new small files took 4 seconds on this computer, almost all of it for opening them, so the window should not wait for it in its main thread.
 - A file that was locked when the graph was built is tried again only after the next change or scan.
-- The preview of auto-organize does not say that some files could not be read. `state.links.problems` has them.
+- The preview of auto-organize also warns if both files go to the same folder, where the link between them would still work.
 - Auto-organize moves only files that the tree knows. A file that another program added after the scan is not in the preview until the next scan.
 - `docs/finalPlan.md` tells us to call `syncAfterChange`, but no such function exists. The real hooks are `onAdded`, `onRemoved`, `onRenamed` and `onMoved` on `AppState`.
 - `movePath` does not call `nameProblem`. The code that takes a new name from the user must call it first.

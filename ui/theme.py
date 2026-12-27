@@ -102,6 +102,10 @@ QPushButton#danger:disabled { background: %(track)s; color: %(textMuted)s; borde
 QPushButton#dangerQuiet { background: %(card)s; color: %(danger)s; border: 1px solid %(danger)s; }
 QPushButton#dangerQuiet:hover { background: %(dangerSoft)s; color: %(danger)s; }
 QPushButton#dangerQuiet:disabled { background: %(card)s; color: %(textMuted)s; border: 1px solid %(line)s; }
+QPushButton#choice { background: %(card)s; color: %(textSoft)s; border: 1px solid %(lineStrong)s; }
+QPushButton#choice:hover, QPushButton#choice:focus { background: %(subtle)s; color: %(text)s; border: 1px solid %(textMuted)s; }
+QPushButton#choice:checked { background: %(accentSoft)s; color: %(accent)s; border: 1px solid %(accent)s; }
+QPushButton#choice:disabled { color: %(textMuted)s; border: 1px solid %(line)s; }
 QFrame#callout QPushButton { background: %(yellowText)s; color: #ffffff; }
 
 QTableWidget, QTreeWidget, QListWidget { background: %(card)s; border: none; outline: none; alternate-background-color: %(card)s; gridline-color: %(line)s; }

@@ -1,4 +1,4 @@
-# The question before a delete, or before a rename or a move that breaks links.
+# The question before a delete, before a rename or a move that breaks links, or before organizing.
 # MainWindow.askUser opens it. Cancel is the default, so Enter, Escape and closing the
 # window change nothing.
 
@@ -14,8 +14,9 @@ mostRows = 6                                         # a box with more rows than
 
 
 class ConfirmDialog(QDialog):
-    def __init__(self, parent, title, message, items, warnings, yesText):
-        # items is a list of (name, folder, sizeText). warnings is a list of lines
+    def __init__(self, parent, title, message, items, warnings, yesText, isDanger=True):
+        # items is a list of (name, folder, sizeText). warnings is a list of lines.
+        # isDanger makes the yes button red
         super().__init__(parent)
         self.setObjectName("confirm")
         self.setWindowTitle(title)
@@ -55,7 +56,8 @@ class ConfirmDialog(QDialog):
         self.cancelButton.setObjectName("quiet")
         self.cancelButton.clicked.connect(self.reject)
         self.yesButton = QPushButton(yesText)
-        self.yesButton.setObjectName("danger")
+        if isDanger:
+            self.yesButton.setObjectName("danger")
         self.yesButton.clicked.connect(self.accept)
         self.yesButton.setAutoDefault(False)         # Enter never presses this one
         self.cancelButton.setDefault(True)

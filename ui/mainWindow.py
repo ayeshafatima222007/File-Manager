@@ -21,6 +21,8 @@ from ui.changeDialogs import FolderDialog, NameDialog
 from ui.confirmDialog import ConfirmDialog
 from ui.display import colorOf, dotIcon, kindOf
 from ui.explorerPage import ExplorerPage
+from ui.organizePage import OrganizePage
+from ui.sortPage import SortPage
 from ui.spacePage import SpacePage
 from ui.theme import Colors, styleSheet
 from ui.widgets import makeCard
@@ -79,6 +81,10 @@ class MainWindow(QMainWindow):
         self.spacePage = SpacePage(self)
         self.addPage("Explorer", self.explorerPage)
         self.addPage("Space and duplicates", self.spacePage)
+        self.organizePage = OrganizePage(self)
+        self.addPage("Organize", self.organizePage)
+        self.sortPage = SortPage(self)
+        self.addPage("Sort comparison", self.sortPage)
         self.binPage = BinPage(self)
         self.addPage("Bin and history", self.binPage)
         self.refresh()
@@ -223,9 +229,10 @@ class MainWindow(QMainWindow):
     def showError(self, text):
         QMessageBox.critical(self, "Problem", text)
 
-    def askUser(self, title, message, items, warnings, yesText):
-        # True only if the user pressed the yes button. See ui/confirmDialog.py
-        dialog = ConfirmDialog(self, title, message, items, warnings, yesText)
+    def askUser(self, title, message, items, warnings, yesText, isDanger=True):
+        # True only if the user pressed the yes button. isDanger makes that button red.
+        # See ui/confirmDialog.py
+        dialog = ConfirmDialog(self, title, message, items, warnings, yesText, isDanger)
         return dialog.exec() == QDialog.DialogCode.Accepted
 
     def showLines(self, title, lines):

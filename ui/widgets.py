@@ -1,9 +1,11 @@
 # Small reusable widgets: a card, a stat card, a label that shortens its text, the bar with the
-# selected file and the delete button, and the bar that shows a file's share of the space.
+# selected file and the delete button, the bar that shows a file's share of the space, the tables
+# of the newer pages, and buttons of which one is chosen.
 
 from PyQt6.QtCore import QRectF, Qt
 from PyQt6.QtGui import QColor, QPainter
-from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QStyledItemDelegate,
+from PyQt6.QtWidgets import (QAbstractItemView, QButtonGroup, QFrame, QHBoxLayout, QHeaderView, QLabel,
+                             QPushButton, QSizePolicy, QStyledItemDelegate, QTableWidget, QTableWidgetItem,
                              QVBoxLayout)
 
 from features.explorer import formatSize
@@ -83,7 +85,16 @@ class SelectionBar(QFrame):
         self.setEnabled(node is not None)            # also the label and the button inside
 
 
-class ShareBarDelegate(QStyledItemDelegate):
+class MarkDelegate(QStyledItemDelegate):
+    # Paints the background that markRow gave to a cell. The style sheet would hide it otherwise
+    def paint(self, painter, option, index):
+        background = index.data(Qt.ItemDataRole.BackgroundRole)
+        if background is not None:
+            painter.fillRect(option.rect, background)
+        super().paint(painter, option, index)
+
+
+class ShareBarDelegate(MarkDelegate):
     # Draws a thin bar: how big this row is compared with the biggest one
     # It keeps the window and not its colours, because the theme button makes a new Colors object
     def __init__(self, parent, window):
@@ -109,3 +120,81 @@ class ShareBarDelegate(QStyledItemDelegate):
             painter.setBrush(QColor(colors.accent))
             painter.drawRoundedRect(QRectF(area.left(), top, max(width, 3.0), height), 3, 3)
         painter.restore()
+
+
+# ---------------- tables ----------------
+def makeTable(titles, widths):
+    # A table like on the other pages. The first column takes the free room.
+    # widths is a list of (column, width) for columns with a fixed width
+    table = QTableWidget(0, len(titles))
+    table.setHorizontalHeaderLabels(titles)
+    table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+    table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+    table.setShowGrid(False)
+    table.setWordWrap(False)
+    table.setTextElideMode(Qt.TextElideMode.ElideMiddle)            # the end of a path says the most
+    table.verticalHeader().hide()
+    table.verticalHeader().setDefaultSectionSize(34)
+    table.setMinimumSize(570, 112)                   # every column and two rows, also in the smallest window
+    table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    header = table.horizontalHeader()
+    header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+    header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+    for column, width in widths:
+        header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
+        table.setColumnWidth(column, width)
+    return table
+
+
+def fillRow(table, row, values, numberColumn):
+    # One row of texts. Numbers stand at the right side of their column
+    for column in range(len(values)):
+        cell = QTableWidgetItem(values[column])
+        cell.setToolTip(values[column])              # a long text is cut off in the table
+        if column == numberColumn:
+            cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        table.setItem(row, column, cell)
+
+
+def makeTableCard(title, hint, table, buttons):
+    # A card with a title, one line of help, the table, and its buttons below
+    card = makeCard()
+    layout = QVBoxLayout(card)
+    layout.setContentsMargins(14, 12, 14, 10)
+    top = QHBoxLayout()
+    titleLabel = QLabel(title)
+    titleLabel.setObjectName("cardTitle")
+    hintLabel = QLabel(hint)
+    hintLabel.setObjectName("muted")
+    top.addWidget(titleLabel)
+    top.addStretch()
+    top.addWidget(hintLabel)
+    layout.addLayout(top)
+    layout.addWidget(table)
+    row = QHBoxLayout()
+    row.addStretch()
+    for button in buttons:
+        row.addWidget(button)
+    layout.addLayout(row)
+    return card
+
+
+def markRow(table, row, color):
+    # A coloured background for the whole row, so it is easy to see. The table needs a MarkDelegate
+    for column in range(table.columnCount()):
+        table.item(row, column).setBackground(QColor(color))
+
+
+# ---------------- choices ----------------
+def makeChoices(parent, texts):
+    # Buttons of which exactly one is pressed, at first the first one.
+    # group.checkedId() is the place of the pressed button in texts
+    group = QButtonGroup(parent)
+    for i in range(len(texts)):
+        button = QPushButton(texts[i], parent)
+        button.setObjectName("choice")
+        button.setCheckable(True)
+        group.addButton(button, i)
+    group.button(0).setChecked(True)
+    return group

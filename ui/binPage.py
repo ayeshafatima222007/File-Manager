@@ -3,13 +3,13 @@
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QPushButton,
-                             QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                             QVBoxLayout, QWidget)
 
 from features.explorer import formatSize
 from features.fileActions import canUndo, viewHistory
 from features.safeDelete import emptyBin, getBinItems, restoreFile
 from ui.display import colorOf, dotIcon, kindOf, placeText, timeText
-from ui.widgets import StatCard, makeCard
+from ui.widgets import StatCard, fillRow, makeTable, makeTableCard
 
 
 class BinPage(QWidget):
@@ -161,61 +161,3 @@ class BinPage(QWidget):
             self.window.undoLast()                   # the same as the button in the toolbar
         except (OSError, ValueError) as error:
             self.window.showError(str(error))
-
-
-# ---------------- building ----------------
-def makeTable(titles, widths):
-    # A table like on the other pages. The first column takes the free room.
-    # widths is a list of (column, width) for columns with a fixed width
-    table = QTableWidget(0, len(titles))
-    table.setHorizontalHeaderLabels(titles)
-    table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-    table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-    table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-    table.setShowGrid(False)
-    table.setWordWrap(False)
-    table.setTextElideMode(Qt.TextElideMode.ElideMiddle)            # the end of a path says the most
-    table.verticalHeader().hide()
-    table.verticalHeader().setDefaultSectionSize(34)
-    table.setMinimumSize(570, 112)                   # every column and two rows, also in the smallest window
-    table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-    header = table.horizontalHeader()
-    header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-    header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-    for column, width in widths:
-        header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
-        table.setColumnWidth(column, width)
-    return table
-
-
-def fillRow(table, row, values, numberColumn):
-    # One row of texts. Numbers stand at the right side of their column
-    for column in range(len(values)):
-        cell = QTableWidgetItem(values[column])
-        cell.setToolTip(values[column])              # a long text is cut off in the table
-        if column == numberColumn:
-            cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        table.setItem(row, column, cell)
-
-
-def makeTableCard(title, hint, table, buttons):
-    # A card with a title, one line of help, the table, and its buttons below
-    card = makeCard()
-    layout = QVBoxLayout(card)
-    layout.setContentsMargins(14, 12, 14, 10)
-    top = QHBoxLayout()
-    titleLabel = QLabel(title)
-    titleLabel.setObjectName("cardTitle")
-    hintLabel = QLabel(hint)
-    hintLabel.setObjectName("muted")
-    top.addWidget(titleLabel)
-    top.addStretch()
-    top.addWidget(hintLabel)
-    layout.addLayout(top)
-    layout.addWidget(table)
-    row = QHBoxLayout()
-    row.addStretch()
-    for button in buttons:
-        row.addWidget(button)
-    layout.addLayout(row)
-    return card
