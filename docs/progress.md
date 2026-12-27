@@ -17,7 +17,8 @@ For the next Claude Code session. Everything here was checked in the code.
 - **Window (done, by Ayesha):** `main.py`, `ui/mainWindow.py`, `ui/explorerPage.py`, `ui/spacePage.py`, `ui/display.py`, `tests/testWindow.py` (35 tests), `docs/20Window.md`. Pages for Features 1 to 4 are finished. Tests: 1233 passed, 2 skipped. One test helper was fixed: `makeJunction` in `tests/testFileOperations.py` now passes backslash paths to `mklink`.
 - **Stage 10 (done):** deleting in the window: `ui/deleteFlow.py`, `ui/confirmDialog.py`, the bar with Move to bin on both pages, the Undo button, `danger` and `dangerQuiet` in `ui/theme.py`, `docs/21DeleteScreens.md`. Fixed: the tables kept the selected row number after they were filled again, so another file was selected. Tests: 1271 passed, 2 skipped (38 new, in `tests/testDeleteFlow.py`). 
 - **Stage 11 (done):** the bin, the history, rename, move, new folder and the theme button: `ui/binPage.py`, `ui/changeFlow.py`, `ui/changeDialogs.py`, `docs/22BinAndChanges.md`. Fixed: in the smallest window the last columns of the explorer table were cut off. Tests: 1355 passed, 2 skipped (84 new, in `tests/testTheme.py`, `tests/testBinPage.py` and `tests/testChangeFlow.py`).
-- **Stage 12 (done):** the pages for auto-organize and for the sort comparison: `ui/organizePage.py`, `ui/sortPage.py`, `docs/23OrganizeAndSortPages.md`. `makeTable`, `fillRow` and `makeTableCard` moved from `ui/binPage.py` to `ui/widgets.py`. Tests: 1411 passed, 2 skipped (56 new: 39 in `tests/testOrganizePage.py`, 17 in `tests/testSortPage.py`). The pages for links and the Advisor are still to be added with `addPage`.
+- **Stage 12 (done):** the pages for auto-organize and for the sort comparison: `ui/organizePage.py`, `ui/sortPage.py`, `docs/23OrganizeAndSortPages.md`. `makeTable`, `fillRow` and `makeTableCard` moved from `ui/binPage.py` to `ui/widgets.py`. Tests: 1411 passed, 2 skipped (56 new: 39 in `tests/testOrganizePage.py`, 17 in `tests/testSortPage.py`). The page for links is still to be added with `addPage`.
+- **Stage 13 (done):** the page of the Cleanup Advisor: `ui/advisorPage.py`, `TickDelegate` in `ui/widgets.py`, the tick boxes and the disabled button of the yellow card in `ui/theme.py`, `docs/24AdvisorPage.md`. Tests: 1455 passed, 2 skipped (44 new, in `tests/testAdvisorPage.py`). `tests/testOrganizePage.py` and `tests/testSortPage.py` now find their page with `window.stack.indexOf(page)` and not with a row number, so a new page does not break them. Only the list of page names in `testThePagesDoNotMakeTheWindowHigher` needs every new page. The page for links is the next one.
 
 The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsALinkAsALink`: Windows does not allow symbolic links on this account.
 
@@ -102,8 +103,9 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - `ui/changeFlow.py`: `startRename(window, node)`, `startMove(window, node)`, `startNewFolder(window, folder)`.
 - `ui/binPage.py`: `BinPage` with `selectedItem()`, `None` after every `refresh()`.
 - `ui/organizePage.py`: `OrganizePage` with `preview` (the shown `OrganizePreview`, or `None`) and `groups` (its moves, one list for each target folder). `window.organizePage`.
+- `ui/advisorPage.py`: `AdvisorPage` with `plan` (the shown `CleanupPlan`, or `None`), `ticks` (`True` or `False` for each suggestion), `chosen()`, and `getSuggestions(targetSize)` in bytes. `window.advisorPage`.
 - `ui/sortPage.py`: `SortPage` with `results`, the `SortResult` list of the last comparison. It stays after `refresh()`. `window.sortPage`.
-- `ui/widgets.py`: `makeTable(titles, widths)`, `fillRow(table, row, values, numberColumn)`, `makeTableCard(title, hint, table, buttons)`, `markRow(table, row, color)` (the table needs a `MarkDelegate`), `makeChoices(parent, texts)` (a `QButtonGroup`, `checkedId()` is the chosen place).
+- `ui/widgets.py`: `makeTable(titles, widths)`, `fillRow(table, row, values, numberColumn)`, `makeTableCard(title, hint, table, buttons)`, `markRow(table, row, color)` (the table needs a `MarkDelegate`), `TickDelegate(parent)` (for a column with tick boxes), `makeChoices(parent, texts)` (a `QButtonGroup`, `checkedId()` is the chosen place).
 - `ui/display.py`: `timeText(seconds)`, `placeText(item)`. `ShareBarDelegate(parent, window)` takes the window now, not the colours.
 - `SpacePage.forgetDuplicates()`: `undone` and a restore call it, because a copy can be back that the old search does not know.
 - How to add a page: `docs/20Window.md`.
@@ -141,7 +143,14 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - The text under the sort comparison depends on the chosen order and not on the times. Reason: times change from run to run.
 - `startUp` reads the bin and the history separately. Reason: if one fails, the messages of the other are still shown, and Undo still works.
 
+- The Advisor page checks the choice before the question and before making room. Reason: `makeRoom` deletes old items forever, and that must not happen for a cleanup that the backend refuses. It also asks `hasOtherCopy`, because the user can delete the other copy after the plan was made.
+- The plan of the Advisor stays after `refresh()` if every suggested file is still at its place. Reason: a failed job or the theme button must not cost the user a reviewed list.
+- A plan without suggestions is dropped at every `refresh()`. Reason: it has no ticks to lose, and an Undo can make "Nothing to suggest" wrong.
+- The folder column of the Advisor starts below the open folder, and the tooltip has the full path. Reason: full paths were cut off so much that they said nothing.
+
 ## Do not change
+- The order in `AdvisorPage`: check, ask, make room, move.
+- `blockSignals` in `AdvisorPage.fillTable`: without it, filling the table overwrites the ticks.
 - The checks of `state.bin.loaded` and `state.history.loaded` in `BinPage.refresh`: without them the messages of `loadBin` and `loadHistory` are lost.
 - `OrganizePage.showPreview` never calls `window.refresh()`: `refresh()` drops the preview, so it would vanish at once.
 - `MarkDelegate` paints the background of a marked row before the cell: the style sheet hides a normal cell background.
@@ -167,9 +176,11 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - **Outside the main thread, one at a time (`AppState` has no lock):** `scan`, `rescan`, `findDuplicates`, `formatWarning` and the other questions about links, `previewOrganize`, `organizeByType`, `organizeByDate`, `suggestCleanup`, `acceptSuggestions`, `undo`, `emptyBin`. Suggesting from 600 small files took 0.9 seconds, accepting 50 of them 0.3 seconds.
 - **Delete:** `formatWarning`, show it, make room, `deleteFile`. **Make room:** `itemsToRemoveFor(state, count)`, show the items, and after the user confirms `removeOldest` once for each.
 - **Organize:** `previewOrganize`, `formatPreview`, the user confirms, `organizeByType` or `organizeByDate`, show `problems`.
-- **Cleanup:** `suggestCleanup`, `showReasons`, the user unticks, make room for `len(chosen)`, `acceptSuggestions`, show `problems`.
+- **Cleanup:** `suggestCleanup`, show the plan, the user unticks, `checkChosen`, `checkUsers` and `hasOtherCopy`, ask, make room for `len(chosen)`, `acceptSuggestions`, show `problems`.
 
 ## Open issues
+- If another program changes the ticked files after the plan and the bin is full, old items can be deleted forever for files that then stay. The early check looks at the links and the other copies, not at the ticked files on the disk.
+- If two of three copies are ticked and the third one is deleted after the plan, the early check does not notice it, because each ticked copy still sees the other one. The last copy stays, but with a full bin one old item too many is deleted forever.
 - The links inside other files are not corrected after a rename or a move. The window only warns. It also does not warn about the links inside the moved file itself, because `findAffectedFiles` finds only the files that need it.
 - If a restore worked but `bin.json` could not be saved, the error is shown and the tables are right, but an old duplicate search is not forgotten.
 - If the bin is full and another program removes the file after the question, the oldest item is already deleted forever when the error comes, because room is made first.

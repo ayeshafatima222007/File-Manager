@@ -6,14 +6,15 @@ Start it from the project folder: `python main.py`.
 - `ui/mainWindow.py`: `MainWindow`, the toolbar, the sidebar with the pages, the recent panel at the side, and the worker thread.
 - `ui/explorerPage.py`: Feature 1 (folder table) and Feature 2 (search box and type filter).
 - `ui/spacePage.py`: Feature 3 (biggest files and duplicates).
+- `ui/advisorPage.py`: Feature 8, the suggestions of the Cleanup Advisor and moving the ticked files to the bin. See `24AdvisorPage.md`.
 - `ui/organizePage.py`: Feature 6, the preview of auto-organize and doing it. See `23OrganizeAndSortPages.md`.
 - `ui/sortPage.py`: Feature 6, the comparison of the six sorts. See `23OrganizeAndSortPages.md`.
 - `ui/binPage.py`: Feature 5, the bin with Restore and Empty bin, and the history. See `22BinAndChanges.md`.
 - `ui/display.py`: turns a node into text for the "Kind" and "Modified" columns, a time into text (`timeText`), a bin item into its original folder (`placeText`), and gives each kind of file its colour (the kinds come from the organizer's rules).
 - `ui/theme.py`: the colours (light and dark) and the Qt style sheet.
-- `ui/widgets.py`: `makeCard`, `StatCard`, `ShortLabel` (one line, long text gets dots and a tooltip), `SelectionBar`, the bar that shows a file's share of the space, `makeTable`, `fillRow`, `makeTableCard`, `markRow` with `MarkDelegate` (a coloured row), and `makeChoices` (buttons of which one is chosen).
-- `ui/confirmDialog.py`: `ConfirmDialog`, the question before a delete, before a rename or a move that breaks links, or before organizing. `askUser` opens it.
-- `ui/deleteFlow.py`: `startDelete` and `makeRoom`, used by the explorer page and the space page, and `checkLinks`, which rename and move use too. See `21DeleteScreens.md`.
+- `ui/widgets.py`: `makeCard`, `StatCard`, `ShortLabel` (one line, long text gets dots and a tooltip), `SelectionBar`, the bar that shows a file's share of the space, `makeTable`, `fillRow`, `makeTableCard`, `markRow` with `MarkDelegate` (a coloured row), `TickDelegate` (draws the tick in a tick box), and `makeChoices` (buttons of which one is chosen).
+- `ui/confirmDialog.py`: `ConfirmDialog`, the question before a delete, before a rename or a move that breaks links, before organizing, or before a cleanup. `askUser` opens it.
+- `ui/deleteFlow.py`: `startDelete` and `makeRoom`, used by the explorer page and the space page (the Advisor page uses `makeRoom` too), and `checkLinks`, which rename and move use too. See `21DeleteScreens.md`.
 - `ui/changeFlow.py`: `startRename`, `startMove` and `startNewFolder`. See `22BinAndChanges.md`.
 - `ui/changeDialogs.py`: `NameDialog` and `FolderDialog`. `askName` and `askFolder` open them.
 
@@ -42,7 +43,7 @@ Rules:
 | `window.runInBackground(text, work, whenDone)` | slow work, see above. Returns `False` if a job is already running |
 | `window.showError(text)` | an error box |
 | `window.showLines(title, lines)` | a scrollable box of text lines |
-| `window.askUser(title, message, items, warnings, yesText, isDanger=True)` | the question before a delete, a rename, a move or organizing. With `isDanger=False` the yes button is not red. `True` only for the yes button. `items` is a list of `(name, folder, sizeText)`, `warnings` a list of lines. Cancel is the default |
+| `window.askUser(title, message, items, warnings, yesText, isDanger=True)` | the question before a delete, a rename, a move, organizing or a cleanup. With `isDanger=False` the yes button is not red. `True` only for the yes button. `items` is a list of `(name, folder, sizeText)`, `warnings` a list of lines. Cancel is the default |
 | `window.askName(title, oldName, isFolder, yesText)` | the name dialog. The new name, or `None` after Cancel. `oldName` is empty for a new folder |
 | `window.askFolder(title, node)` | the folder dialog. The tree node of the chosen folder, or `None` after Cancel |
 | `window.applyTheme(isDark)` | changes the whole window at once and calls `refresh()`. It does not save the choice |
@@ -57,6 +58,8 @@ Rules:
 `spacePage.selectedNode()` gives the selected node of the biggest-files table or the duplicates list. Only one of the two lists has a selection at a time.
 
 `binPage.selectedItem()` gives the selected `BinItem`, or `None`.
+
+`advisorPage.getSuggestions(targetSize)` asks for suggestions, with the target in bytes. `advisorPage.plan` is the shown `CleanupPlan`, or `None`, and `advisorPage.ticks` has `True` or `False` for each suggestion.
 
 The explorer page and the space page have a row called `extraLayout`: under the table on the explorer page, under the lists on the space page. It holds the `selectionBar`, and on the explorer page also New folder, Rename and Move. More buttons can be added with `extraLayout.addWidget(button)`.
 
@@ -85,7 +88,7 @@ class MyPage(QWidget):
 ```
 Then in `MainWindow.__init__`: `self.addPage("My page", MyPage(self))`.
 
-Do not keep nodes from an earlier scan. `refresh()` must fill every table again.
+Do not keep nodes from an earlier scan. `refresh()` must fill every table again. A page that keeps nodes between two calls of `refresh()` must check there if they are still in the tree, like `planFits` of the Advisor page does.
 
 ## The look
 The style follows LionOrganizer (the reference project): a warm light background with one strong accent, rounded cards, a yellow "can be freed" box, and one fixed colour for each kind of file. Pages should use `makeCard()`, `StatCard` and the object names in `ui/theme.py` (`pageTitle`, `cardTitle`, `muted`, `quiet` for a quiet button, `danger` for the red button, `dangerQuiet` for a red text with a thin red border, `choice` for a button that can stay pressed) so they match. Colours are in `window.colors`. Do not keep this object: the theme button makes a new one. Read `window.colors` each time, like `ShareBarDelegate` does. `danger` is the red, `dangerSoft` the soft red behind warnings and the selection bar, and `dangerText` the text on the red button (dark in the dark theme, because white is hard to read there).
@@ -106,6 +109,9 @@ The tables on the explorer page and all tables from `makeTable` have a smallest 
 | Undo last action | `undoLast()`, the same as Undo in the toolbar |
 | Show preview | `previewOrganize(state, explorer.current, mode)` in the background |
 | Organize | `askUser`, then `organizeByType` or `organizeByDate` in the background |
+| Get suggestions | `suggestCleanup(state, targetSize)` in the background |
+| Tick all, Untick all | only the ticks and the numbers on the page |
+| Move 4 files to the bin | `checkChosen`, `checkUsers` and `hasOtherCopy` in the background, `askUser`, `makeRoom`, then `acceptSuggestions` in the background |
 | Compare | `makeNumbers` and `compareSortPerformance` in the background. No folder has to be open |
 | Move to bin | `startDelete(window, page.selectedNode())` |
 | Back, Forward | `explorer.goBack()`, `explorer.goForward()`; disabled when `canGoBack` or `canGoForward` is `False` |
@@ -117,6 +123,7 @@ The tables on the explorer page and all tables from `makeTable` have a smallest 
 | Find duplicates | `findDuplicates(state)` in the background, then `showRecoverableSpace` |
 
 ## Known limits
+- The plan of the Advisor stays after `refresh()`, but not after a new scan, after the cleanup, or after a change of a suggested file.
 - The preview of auto-organize is gone after every `refresh()`, also after a click on the theme button or after a file was opened. The user presses Show preview again.
 - A folder in the search results opens only if it is inside the folder being shown. Opening one from another place needs a "go to folder" function in `Explorer`, which does not exist.
 - The type filter is a text box, not a list.

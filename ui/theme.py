@@ -107,11 +107,14 @@ QPushButton#choice:hover, QPushButton#choice:focus { background: %(subtle)s; col
 QPushButton#choice:checked { background: %(accentSoft)s; color: %(accent)s; border: 1px solid %(accent)s; }
 QPushButton#choice:disabled { color: %(textMuted)s; border: 1px solid %(line)s; }
 QFrame#callout QPushButton { background: %(yellowText)s; color: #ffffff; }
+QFrame#callout QPushButton:disabled { background: %(track)s; color: %(textMuted)s; }
 
 QTableWidget, QTreeWidget, QListWidget { background: %(card)s; border: none; outline: none; alternate-background-color: %(card)s; gridline-color: %(line)s; }
 QTableWidget::item, QTreeWidget::item { padding: 4px 6px; border-bottom: 1px solid %(line)s; }
 QTableWidget::item:selected, QTreeWidget::item:selected, QListWidget::item:selected { background: %(accentSoft)s; color: %(text)s; }
 QTableWidget::item:hover, QTreeWidget::item:hover { background: %(subtle)s; }
+QTableWidget::indicator { width: 16px; height: 16px; border: 2px solid %(textMuted)s; border-radius: 4px; background: %(card)s; }
+QTableWidget::indicator:checked { border: 2px solid %(accent)s; background: %(accent)s; }
 QHeaderView::section { background: %(card)s; color: %(textMuted)s; border: none; border-bottom: 1px solid %(lineStrong)s; padding: 7px 8px; font-weight: 700; font-size: 11px; }
 QListWidget#recent::item { padding: 8px 10px; border-radius: 8px; border-bottom: none; }
 

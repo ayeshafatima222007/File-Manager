@@ -37,7 +37,7 @@ One warning is special: some files could not be read, but no file is known to ne
 | `startDelete(window, node)` | the whole way from the click to the bin |
 | `askToDelete(window, node, isNeeded, lines)` | makes the texts and asks. `True` for yes |
 | `deleteNow(window, node)` | `deleteFile` in the background, only after yes |
-| `makeRoom(window, count, whenReady)` | calls `whenReady()` when `count` new items fit. The Advisor page will use it too |
+| `makeRoom(window, count, whenReady)` | calls `whenReady()` when `count` new items fit. The Advisor page uses it too |
 
 ## If something goes wrong
 - An error in a job is shown, and before that the tables are filled again, because the job may have changed some files.

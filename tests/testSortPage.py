@@ -147,7 +147,7 @@ def testAnErrorIsShownAndTheOldResultStays(window, app, monkeypatch):
 
 def testAllSixRowsAreVisibleInTheSmallestWindow(window, app):
     window.show()
-    window.nav.setCurrentRow(3)
+    window.nav.setCurrentRow(window.stack.indexOf(window.sortPage))
     compare(window, app, 10)
     window.resize(window.minimumSizeHint())
     app.processEvents()

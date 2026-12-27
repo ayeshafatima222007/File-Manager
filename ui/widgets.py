@@ -2,11 +2,11 @@
 # selected file and the delete button, the bar that shows a file's share of the space, the tables
 # of the newer pages, and buttons of which one is chosen.
 
-from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QColor, QPainter
+from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtGui import QColor, QPainter, QPen
 from PyQt6.QtWidgets import (QAbstractItemView, QButtonGroup, QFrame, QHBoxLayout, QHeaderView, QLabel,
-                             QPushButton, QSizePolicy, QStyledItemDelegate, QTableWidget, QTableWidgetItem,
-                             QVBoxLayout)
+                             QPushButton, QSizePolicy, QStyle, QStyledItemDelegate, QStyleOptionViewItem,
+                             QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from features.explorer import formatSize
 
@@ -119,6 +119,28 @@ class ShareBarDelegate(MarkDelegate):
         if share > 0:
             painter.setBrush(QColor(colors.accent))
             painter.drawRoundedRect(QRectF(area.left(), top, max(width, 3.0), height), 3, 3)
+        painter.restore()
+
+
+class TickDelegate(QStyledItemDelegate):
+    # The style sheet draws the box: empty, or filled with the accent colour. A style sheet has no
+    # tick without a picture file, so the white tick is drawn here
+    def paint(self, painter, option, index):
+        super().paint(painter, option, index)
+        if index.data(Qt.ItemDataRole.CheckStateRole) != Qt.CheckState.Checked.value:
+            return
+        cell = QStyleOptionViewItem(option)
+        self.initStyleOption(cell, index)            # now the style knows that the cell has a box
+        table = option.widget
+        box = QRectF(table.style().subElementRect(QStyle.SubElement.SE_ItemViewItemCheckIndicator, cell, table))
+        corners = [(0.27, 0.52), (0.44, 0.68), (0.74, 0.34)]                   # parts of the width and height
+        points = []
+        for x, y in corners:
+            points.append(QPointF(box.left() + x * box.width(), box.top() + y * box.height()))
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor("#ffffff"), 2))
+        painter.drawPolyline(points)
         painter.restore()
 
 

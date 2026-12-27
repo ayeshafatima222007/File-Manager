@@ -16,6 +16,7 @@ from features.safeDelete import loadBin
 from services import fileSystem
 from services.appState import AppState
 from services.storage import loadData, saveData
+from ui.advisorPage import AdvisorPage
 from ui.binPage import BinPage
 from ui.changeDialogs import FolderDialog, NameDialog
 from ui.confirmDialog import ConfirmDialog
@@ -81,6 +82,8 @@ class MainWindow(QMainWindow):
         self.spacePage = SpacePage(self)
         self.addPage("Explorer", self.explorerPage)
         self.addPage("Space and duplicates", self.spacePage)
+        self.advisorPage = AdvisorPage(self)
+        self.addPage("Cleanup Advisor", self.advisorPage)
         self.organizePage = OrganizePage(self)
         self.addPage("Organize", self.organizePage)
         self.sortPage = SortPage(self)

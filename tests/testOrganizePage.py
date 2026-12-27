@@ -178,7 +178,7 @@ def testManyMonthsScroll(window, app, tmp_path):
         makeDated(tmp_path / "year", str(month) + ".txt", month)
     scan(window, app, str(tmp_path / "year"))
     window.show()
-    window.nav.setCurrentRow(2)
+    window.nav.setCurrentRow(window.stack.indexOf(window.organizePage))
     makePreview(window, app, "date")
     app.processEvents()
     assert [card[0] for card in cards(window)] == ["2026-" + format(m, "02d") for m in range(1, 13)]
@@ -208,7 +208,7 @@ def testAMarkIsReallyPainted(window, app, mixed):
         window.applyTheme(isDark)
         makePreview(window, app)
         window.show()
-        window.nav.setCurrentRow(2)
+        window.nav.setCurrentRow(window.stack.indexOf(window.organizePage))
         app.processEvents()
         table = window.organizePage.table
         item = [table.item(r, 2) for r in range(6) if table.item(r, 0).text() == "helper.py"][0]
@@ -508,4 +508,4 @@ def testThePagesDoNotMakeTheWindowHigher(window, app, mixed):
     highest = window.binPage.minimumSizeHint().height()
     assert window.organizePage.minimumSizeHint().height() <= highest
     assert [window.nav.item(row).text() for row in range(window.nav.count())] == [
-        "Explorer", "Space and duplicates", "Organize", "Sort comparison", "Bin and history"]
+        "Explorer", "Space and duplicates", "Cleanup Advisor", "Organize", "Sort comparison", "Bin and history"]
