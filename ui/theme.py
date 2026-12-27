@@ -21,6 +21,7 @@ class Colors:
             self.track = "#322a2e"
             self.danger = "#e66767"
             self.dangerSoft = "#3a2224"
+            self.dangerText = "#161214"              # on the red button. White is hard to read here
             self.button = "#f3ece2"
             self.buttonText = "#161214"
         else:
@@ -38,6 +39,7 @@ class Colors:
             self.track = "#ece5da"
             self.danger = "#c8302a"
             self.dangerSoft = "#f9e4e0"
+            self.dangerText = "#ffffff"
             self.button = "#161214"
             self.buttonText = "#fffdf9"
         self.yellow = "#f4a30c"                      # the same in both themes
@@ -72,6 +74,7 @@ QLabel#cardTitle { font-size: 11px; font-weight: 700; color: %(textMuted)s; lett
 QLabel#statValue { font-size: 24px; font-weight: 800; }
 QLabel#bigValue { font-size: 34px; font-weight: 800; }
 QLabel#muted { color: %(textMuted)s; }
+QLabel#problem { color: %(danger)s; }
 QLabel { background: transparent; }
 
 QFrame#selectionBar { background: %(dangerSoft)s; border: none; border-radius: 8px; }
@@ -93,8 +96,8 @@ QPushButton:hover { background: %(accent)s; color: #ffffff; }
 QPushButton:disabled { background: %(track)s; color: %(textMuted)s; }
 QPushButton#quiet { background: %(card)s; color: %(text)s; border: 1px solid %(lineStrong)s; }
 QPushButton#quiet:hover { background: %(subtle)s; color: %(text)s; }
-QPushButton#danger { background: %(danger)s; color: #ffffff; border: 1px solid %(danger)s; }
-QPushButton#danger:hover, QPushButton#danger:focus { border: 1px solid %(text)s; }
+QPushButton#danger { background: %(danger)s; color: %(dangerText)s; border: 1px solid %(danger)s; }
+QPushButton#danger:hover, QPushButton#danger:focus { color: %(dangerText)s; border: 1px solid %(text)s; }
 QPushButton#danger:disabled { background: %(track)s; color: %(textMuted)s; border: 1px solid %(track)s; }
 QPushButton#dangerQuiet { background: %(card)s; color: %(danger)s; border: 1px solid %(danger)s; }
 QPushButton#dangerQuiet:hover { background: %(dangerSoft)s; color: %(danger)s; }

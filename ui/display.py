@@ -6,6 +6,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
 
 from features.organizer import makeRules, folderForType
+from features.safeDelete import parentPath
 
 # One colour for each kind of file, the same in every view: (name, light, dark).
 # The colour follows the kind and never the position.
@@ -53,12 +54,24 @@ def dotIcon(color):
     return QIcon(pixmap)
 
 
+def placeText(item):
+    # The folder that a bin item came from
+    if item.originalPath == "":
+        return "place not known"
+    return parentPath(item.originalPath)
+
+
 def typeText(node):
     return kindOf(node)
 
 
 def dateText(node):
+    return timeText(node.modified)
+
+
+def timeText(seconds):
+    # A time as a number -> "2026-12-27 14:05". Empty if the number is no real date
     try:
-        return time.strftime("%Y-%m-%d %H:%M", time.localtime(node.modified))
+        return time.strftime("%Y-%m-%d %H:%M", time.localtime(seconds))
     except (OSError, OverflowError, ValueError):
         return ""

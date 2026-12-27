@@ -85,25 +85,27 @@ class SelectionBar(QFrame):
 
 class ShareBarDelegate(QStyledItemDelegate):
     # Draws a thin bar: how big this row is compared with the biggest one
-    def __init__(self, parent, colors):
+    # It keeps the window and not its colours, because the theme button makes a new Colors object
+    def __init__(self, parent, window):
         super().__init__(parent)
-        self.colors = colors
+        self.window = window
 
     def paint(self, painter, option, index):
         super().paint(painter, option, index)
         share = index.data(shareRole)
         if share is None:
             return
+        colors = self.window.colors                  # the present ones
         area = option.rect.adjusted(8, 0, -8, 0)
         height = 6
         top = area.center().y() - height / 2
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(self.colors.track))
+        painter.setBrush(QColor(colors.track))
         painter.drawRoundedRect(QRectF(area.left(), top, area.width(), height), 3, 3)
         width = max(share, 0.0) * area.width()
         if share > 0:
-            painter.setBrush(QColor(self.colors.accent))
+            painter.setBrush(QColor(colors.accent))
             painter.drawRoundedRect(QRectF(area.left(), top, max(width, 3.0), height), 3, 3)
         painter.restore()

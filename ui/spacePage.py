@@ -69,7 +69,7 @@ class SpacePage(QWidget):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
             table.setColumnWidth(column, width)
         table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        table.setItemDelegateForColumn(2, ShareBarDelegate(table, self.window.colors))
+        table.setItemDelegateForColumn(2, ShareBarDelegate(table, self.window))
 
     def buildLayout(self):
         layout = QVBoxLayout(self)

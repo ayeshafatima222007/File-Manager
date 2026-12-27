@@ -15,7 +15,8 @@ For the next Claude Code session. Everything here was checked in the code.
 - **Stage 9 (done):** the backend of the Cleanup Advisor: `features/cleanupAdvisor.py`, `docs/19CleanupAdvisor.md`. `buildGraph` and `findAffectedFiles` now sort the files by path, so a warning names the same file on every computer. Tests: 1198 passed, 2 skipped (70 new: 69 in `testCleanupAdvisor`, 1 in `testDependencyCheck`). The backend of Features 5 to 8 is complete. No window calls it yet.
 
 - **Window (done, by Ayesha):** `main.py`, `ui/mainWindow.py`, `ui/explorerPage.py`, `ui/spacePage.py`, `ui/display.py`, `tests/testWindow.py` (35 tests), `docs/20Window.md`. Pages for Features 1 to 4 are finished. Tests: 1233 passed, 2 skipped. One test helper was fixed: `makeJunction` in `tests/testFileOperations.py` now passes backslash paths to `mklink`.
-- **Stage 10 (done):** deleting in the window: `ui/deleteFlow.py`, `ui/confirmDialog.py`, the bar with Move to bin on both pages, the Undo button, `danger` and `dangerQuiet` in `ui/theme.py`, `docs/21DeleteScreens.md`. Fixed: the tables kept the selected row number after they were filled again, so another file was selected. Tests: 1271 passed, 2 skipped (38 new, in `tests/testDeleteFlow.py`). The pages for the bin, the history, organize, links and the Advisor are still to be added with `addPage`.
+- **Stage 10 (done):** deleting in the window: `ui/deleteFlow.py`, `ui/confirmDialog.py`, the bar with Move to bin on both pages, the Undo button, `danger` and `dangerQuiet` in `ui/theme.py`, `docs/21DeleteScreens.md`. Fixed: the tables kept the selected row number after they were filled again, so another file was selected. Tests: 1271 passed, 2 skipped (38 new, in `tests/testDeleteFlow.py`). 
+- **Stage 11 (done):** the bin, the history, rename, move, new folder and the theme button: `ui/binPage.py`, `ui/changeFlow.py`, `ui/changeDialogs.py`, `docs/22BinAndChanges.md`. Fixed: in the smallest window the last columns of the explorer table were cut off. Tests: 1355 passed, 2 skipped (84 new, in `tests/testTheme.py`, `tests/testBinPage.py` and `tests/testChangeFlow.py`). The pages for organize, the sort comparison, links and the Advisor are still to be added with `addPage`.
 
 The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsALinkAsALink`: Windows does not allow symbolic links on this account.
 
@@ -94,7 +95,13 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - `ui/deleteFlow.py`: `startDelete(window, node)`, `makeRoom(window, count, whenReady)`. `whenReady` is not called if the user says no or if it fails. `makeRoom` can raise `ValueError` if `count` is more than the bin holds.
 - `ExplorerPage.extraLayout`, `SpacePage.extraLayout`: the row for buttons. `selectionBar` is in it. Both pages have `selectedNode()`, `None` after every `refresh()`.
 - `ui/widgets.py`: `SelectionBar` (`showNode(node)`, `label`, `button`), `ShortLabel` (`showText(text)`, `fullText`).
-- `SpacePage.forgetDuplicates()`: `undone` calls it, because a copy can be back that the old search does not know.
+- `MainWindow.askName(title, oldName, isFolder, yesText)`, `askFolder(title, node)`: the answer or `None`. The tests replace them, like `askUser`.
+- `MainWindow.applyTheme(isDark)`, `switchTheme()` (what the button does), `loadTheme()` (called by `startUp`). The choice is in `appData/settings.json`: `{"theme": "dark"}` or `"light"`.
+- `ui/deleteFlow.py`: `checkLinks(window, node, whenChecked)` runs the check of the links in the background and calls `whenChecked(isNeeded, lines)`. `warningLines(node, isNeeded, lines)` puts the heading above them.
+- `ui/changeFlow.py`: `startRename(window, node)`, `startMove(window, node)`, `startNewFolder(window, folder)`.
+- `ui/binPage.py`: `BinPage` with `selectedItem()`, `None` after every `refresh()`.
+- `ui/display.py`: `timeText(seconds)`, `placeText(item)`. `ShareBarDelegate(parent, window)` takes the window now, not the colours.
+- `SpacePage.forgetDuplicates()`: `undone` and a restore call it, because a copy can be back that the old search does not know.
 - How to add a page: `docs/20Window.md`.
 
 ## Decisions
@@ -121,9 +128,14 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - In the Advisor, a file that another program deleted still counts as a user until the next scan. Reason: it may only have been renamed, and only a scan can tell.
 
 - The window looks at `findAffectedFiles` to know if other files need the deleted one. Reason: `formatWarning` also gives a line if some files could not be read.
+- Rename and Move ask for the name or the folder first and show the link warning after it. Reason: Rename anyway can then do the work at once.
+- If some files could not be read, but no file is known to need the item, a rename or a move does not ask. Reason: both can be taken back with Undo.
+- A saved theme that cannot be used gives a line in the status bar and no box. Reason: it is not important enough to stop the user at the start.
 - `startUp` reads the bin and the history separately. Reason: if one fails, the messages of the other are still shown, and Undo still works.
 
 ## Do not change
+- The checks of `state.bin.loaded` and `state.history.loaded` in `BinPage.refresh`: without them the messages of `loadBin` and `loadHistory` are lost.
+- `ShareBarDelegate` keeps the window, not the `Colors` object: after a change of the theme the old object has the old colours.
 - The check of `state.history.loaded` in `showUndo`: without it `refresh()` loads the history before `startUp()`, and its messages are lost.
 - `clearSelection` and `setCurrentCell(-1, -1)` where the tables are filled, and the check of `selectedItems` in `selectedNode`: without them Move to bin could offer a file that nobody chose.
 - The order in `moveToBin` (record, file, tree) and `restoreFile` (file, record, tree): a crash is safe only in this order.
@@ -148,6 +160,8 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - **Cleanup:** `suggestCleanup`, `showReasons`, the user unticks, make room for `len(chosen)`, `acceptSuggestions`, show `problems`.
 
 ## Open issues
+- The links inside other files are not corrected after a rename or a move. The window only warns. It also does not warn about the links inside the moved file itself, because `findAffectedFiles` finds only the files that need it.
+- If a restore worked but `bin.json` could not be saved, the error is shown and the tables are right, but an old duplicate search is not forgotten.
 - If the bin is full and another program removes the file after the question, the oldest item is already deleted forever when the error comes, because room is made first.
 - The first question after a scan reads all code, web and Markdown files. 600 new small files took 4 seconds on this computer, almost all of it for opening them, so the window should not wait for it in its main thread.
 - A file that was locked when the graph was built is tried again only after the next change or scan.

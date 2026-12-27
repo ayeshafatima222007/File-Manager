@@ -1,5 +1,6 @@
-# The question before something is deleted. MainWindow.askUser opens it.
-# Cancel is the default, so Enter, Escape and closing the window delete nothing.
+# The question before a delete, or before a rename or a move that breaks links.
+# MainWindow.askUser opens it. Cancel is the default, so Enter, Escape and closing the
+# window change nothing.
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QLayout, QPushButton, QScrollArea,

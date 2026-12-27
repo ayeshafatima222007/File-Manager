@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel
 from algorithms.treeTraversal import collectFiles, countNodes
 from features.explorer import formatSize
 from features.search import searchByPrefix, searchByPrefixAndType, searchByType
+from ui.changeFlow import startMove, startNewFolder, startRename
 from ui.deleteFlow import startDelete
 from ui.display import colorOf, dateText, dotIcon, kindOf
 from ui.widgets import SelectionBar, ShareBarDelegate, StatCard, makeCard, shareRole
@@ -41,7 +42,10 @@ class ExplorerPage(QWidget):
         self.table = QTableWidget(0, 5)
         self.buildTable()
         self.selectionBar = SelectionBar()
-        self.extraLayout = QHBoxLayout()             # the row under the table, for more buttons later
+        self.extraLayout = QHBoxLayout()             # the row under the table
+        self.newFolderButton = self.addQuietButton("New folder", self.newFolderClicked)
+        self.renameButton = self.addQuietButton("Rename", self.renameClicked)
+        self.moveButton = self.addQuietButton("Move", self.moveClicked)
         self.extraLayout.addWidget(self.selectionBar, 1)
         self.buildLayout()
         self.searchBox.textChanged.connect(lambda text: self.refresh())
@@ -50,6 +54,13 @@ class ExplorerPage(QWidget):
         self.selectionBar.button.clicked.connect(self.removeClicked)
         self.table.cellDoubleClicked.connect(self.rowOpened)
         self.skippedButton.clicked.connect(self.showSkipped)
+
+    def addQuietButton(self, text, handler):
+        button = QPushButton(text)
+        button.setObjectName("quiet")
+        button.clicked.connect(lambda checked=False: handler())
+        self.extraLayout.addWidget(button)
+        return button
 
     def buildTable(self):
         self.table.setHorizontalHeaderLabels(["NAME", "KIND", "SIZE", "SHARE", "MODIFIED"])
@@ -66,8 +77,9 @@ class ExplorerPage(QWidget):
         for column, width in [(kindColumn, 100), (sizeColumn, 90), (shareColumn, 110), (dateColumn, 140)]:
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
             self.table.setColumnWidth(column, width)
+        self.table.setMinimumWidth(570)              # room for every column, also in the smallest window
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.table.setItemDelegateForColumn(shareColumn, ShareBarDelegate(self.table, self.window.colors))
+        self.table.setItemDelegateForColumn(shareColumn, ShareBarDelegate(self.table, self.window))
 
     def buildLayout(self):
         layout = QVBoxLayout(self)
@@ -172,7 +184,13 @@ class ExplorerPage(QWidget):
         self.showSelection()
 
     def showSelection(self):
-        self.selectionBar.showNode(self.selectedNode())
+        node = self.selectedNode()
+        self.selectionBar.showNode(node)
+        self.renameButton.setEnabled(node is not None)
+        self.moveButton.setEnabled(node is not None)
+        # in the search results nobody can see in which folder the new one would be
+        isOpen = self.window.state.explorer.current is not None
+        self.newFolderButton.setEnabled(isOpen and not self.isSearching())
 
     def showSkippedCount(self, count):
         self.skippedLabel.setText(str(count) + " item(s) could not be read")
@@ -191,6 +209,24 @@ class ExplorerPage(QWidget):
     def removeClicked(self):
         try:
             startDelete(self.window, self.selectedNode())
+        except (OSError, ValueError) as error:
+            self.window.showError(str(error))
+
+    def newFolderClicked(self):
+        try:
+            startNewFolder(self.window, self.window.state.explorer.current)
+        except (OSError, ValueError) as error:
+            self.window.showError(str(error))
+
+    def renameClicked(self):
+        try:
+            startRename(self.window, self.selectedNode())
+        except (OSError, ValueError) as error:
+            self.window.showError(str(error))
+
+    def moveClicked(self):
+        try:
+            startMove(self.window, self.selectedNode())
         except (OSError, ValueError) as error:
             self.window.showError(str(error))
 

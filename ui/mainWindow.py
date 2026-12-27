@@ -6,20 +6,26 @@ from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QAction
 from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout, QLabel, QListWidget,
                              QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
-                             QProgressBar, QPushButton, QStackedWidget, QToolBar, QVBoxLayout,
-                             QWidget)
+                             QProgressBar, QPushButton, QSizePolicy, QStackedWidget, QToolBar,
+                             QVBoxLayout, QWidget)
 
+from core.hashMap import HashMap
 from features.fileActions import canUndo, loadHistory, undo, viewHistory
 from features.recentFiles import getRecentFiles, openFile
 from features.safeDelete import loadBin
 from services import fileSystem
 from services.appState import AppState
+from services.storage import loadData, saveData
+from ui.binPage import BinPage
+from ui.changeDialogs import FolderDialog, NameDialog
 from ui.confirmDialog import ConfirmDialog
 from ui.display import colorOf, dotIcon, kindOf
 from ui.explorerPage import ExplorerPage
 from ui.spacePage import SpacePage
 from ui.theme import Colors, styleSheet
 from ui.widgets import makeCard
+
+settingsFile = "settings.json"
 
 
 def systemIsDark():
@@ -73,6 +79,8 @@ class MainWindow(QMainWindow):
         self.spacePage = SpacePage(self)
         self.addPage("Explorer", self.explorerPage)
         self.addPage("Space and duplicates", self.spacePage)
+        self.binPage = BinPage(self)
+        self.addPage("Bin and history", self.binPage)
         self.refresh()
 
     # ---------------- building ----------------
@@ -86,6 +94,11 @@ class MainWindow(QMainWindow):
         self.forwardAction = self.addButton("Forward", self.goForward)
         self.rescanAction = self.addButton("Rescan", self.rescan)
         self.undoAction = self.addButton("Undo", self.undoLast)
+        space = QWidget()                            # takes all free room, so the next button is at the right end
+        space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.toolbar.addWidget(space)
+        self.themeAction = self.addButton("", self.switchTheme)
+        self.showThemeText()
 
     def addButton(self, text, handler):
         action = QAction(text, self)
@@ -154,6 +167,8 @@ class MainWindow(QMainWindow):
         self.busyBar.hide()
         self.statusBar().addWidget(self.busyLabel)
         self.statusBar().addWidget(self.busyBar)
+        # a long path can be cut off there, so the tooltip has all of it
+        self.statusBar().messageChanged.connect(self.statusBar().setToolTip)
 
     # ---------------- the interface for pages ----------------
     def addPage(self, title, page):
@@ -226,6 +241,20 @@ class MainWindow(QMainWindow):
         ok.clicked.connect(dialog.accept)
         layout.addWidget(ok)
         dialog.exec()
+
+    def askName(self, title, oldName, isFolder, yesText):
+        # The new name, or None after Cancel. oldName is empty for a new folder
+        dialog = NameDialog(self, title, oldName, isFolder, yesText)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            return dialog.name()
+        return None
+
+    def askFolder(self, title, node):
+        # The folder that node should move to, as a tree node, or None after Cancel
+        dialog = FolderDialog(self, title, node, self.state.explorer.root, self.colors)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            return dialog.selectedFolder()
+        return None
 
     # ---------------- the worker thread ----------------
     def setBusy(self, busy, text=""):
@@ -303,6 +332,56 @@ class MainWindow(QMainWindow):
                 lines.append(path + "   " + reason)
             self.showLines("Problems with Undo", lines)
 
+    # ---------------- the theme ----------------
+    def showThemeText(self):
+        # The text says what a click does
+        self.themeAction.setText("Light theme" if self.colors.isDark else "Dark theme")
+
+    def applyTheme(self, isDark):
+        # Change the whole window now. Dots and the recent panel get their colours in refresh
+        self.colors = Colors(isDark)
+        self.setStyleSheet(styleSheet(self.colors))
+        hints = QApplication.styleHints()
+        if hasattr(hints, "setColorScheme"):         # since Qt 6.8. For the title bar and system dialogs
+            hints.setColorScheme(Qt.ColorScheme.Dark if isDark else Qt.ColorScheme.Light)
+        self.showThemeText()
+        self.refresh()
+
+    def switchTheme(self):
+        if self.isBusy():
+            return
+        self.applyTheme(not self.colors.isDark)
+        settings = HashMap()
+        settings.put("theme", "dark" if self.colors.isDark else "light")
+
+        def save():
+            # The reason if it failed. It must not raise: the theme has changed anyway
+            try:
+                saveData(settingsFile, settings)
+            except (OSError, ValueError) as error:
+                return describeError(error)
+            return ""
+        self.runInBackground("Saving the theme ...", save, self.themeSaved)
+
+    def themeSaved(self, problem):
+        if problem != "":
+            self.statusBar().showMessage("The theme was changed, but the choice was not saved: " + problem, 10000)
+
+    def loadTheme(self):
+        # Use the saved choice. Without a good one the window keeps the theme of the computer
+        try:
+            data, problem = loadData(settingsFile)
+        except (OSError, ValueError) as error:       # for example locked by another program
+            data, problem = None, describeError(error)
+        if data is None and problem == "":
+            return                                   # nothing was saved yet
+        theme = data.get("theme") if isinstance(data, HashMap) else None
+        if theme == "dark" or theme == "light":
+            self.applyTheme(theme == "dark")
+        else:
+            self.statusBar().showMessage("The saved theme could not be used, so the window follows the computer.",
+                                         10000)
+
     # ---------------- recent files and opening ----------------
     def fillRecent(self):
         self.recentList.clear()
@@ -326,7 +405,8 @@ class MainWindow(QMainWindow):
 
     # ---------------- the start ----------------
     def startUp(self):
-        # Read the saved bin and history, and show what they say. main.py calls it once
+        # Read the saved theme, bin and history, and show what they say. main.py calls it once
+        self.loadTheme()
         messages = []
         for load in [loadBin, loadHistory]:          # if one fails, the other is still read
             try:

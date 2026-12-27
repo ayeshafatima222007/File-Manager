@@ -6,11 +6,14 @@ Start it from the project folder: `python main.py`.
 - `ui/mainWindow.py`: `MainWindow`, the toolbar, the sidebar with the pages, the recent panel at the side, and the worker thread.
 - `ui/explorerPage.py`: Feature 1 (folder table) and Feature 2 (search box and type filter).
 - `ui/spacePage.py`: Feature 3 (biggest files and duplicates).
-- `ui/display.py`: turns a node into text for the "Kind" and "Modified" columns, and gives each kind of file its colour (the kinds come from the organizer's rules).
-- `ui/theme.py`: the colours (light and dark, following the computer's setting) and the Qt style sheet.
+- `ui/binPage.py`: Feature 5, the bin with Restore and Empty bin, and the history. See `22BinAndChanges.md`.
+- `ui/display.py`: turns a node into text for the "Kind" and "Modified" columns, a time into text (`timeText`), a bin item into its original folder (`placeText`), and gives each kind of file its colour (the kinds come from the organizer's rules).
+- `ui/theme.py`: the colours (light and dark) and the Qt style sheet.
 - `ui/widgets.py`: `makeCard`, `StatCard`, `ShortLabel` (one line, long text gets dots and a tooltip), `SelectionBar` and the bar that shows a file's share of the space.
-- `ui/confirmDialog.py`: `ConfirmDialog`, the question before a delete. `askUser` opens it.
-- `ui/deleteFlow.py`: `startDelete` and `makeRoom`, used by both pages. See `21DeleteScreens.md`.
+- `ui/confirmDialog.py`: `ConfirmDialog`, the question before a delete, or before a rename or a move that breaks links. `askUser` opens it.
+- `ui/deleteFlow.py`: `startDelete` and `makeRoom`, used by the explorer page and the space page, and `checkLinks`, which rename and move use too. See `21DeleteScreens.md`.
+- `ui/changeFlow.py`: `startRename`, `startMove` and `startNewFolder`. See `22BinAndChanges.md`.
+- `ui/changeDialogs.py`: `NameDialog` and `FolderDialog`. `askName` and `askFolder` open them.
 
 The window is thin. It shows data and calls the functions in `features/`. It does no searching, sorting, hashing or disk work itself.
 
@@ -37,29 +40,36 @@ Rules:
 | `window.runInBackground(text, work, whenDone)` | slow work, see above. Returns `False` if a job is already running |
 | `window.showError(text)` | an error box |
 | `window.showLines(title, lines)` | a scrollable box of text lines |
-| `window.askUser(title, message, items, warnings, yesText)` | the question before a delete. `True` only for the yes button. `items` is a list of `(name, folder, sizeText)`, `warnings` a list of lines. Cancel is the default |
+| `window.askUser(title, message, items, warnings, yesText)` | the question before a delete, a rename or a move. `True` only for the yes button. `items` is a list of `(name, folder, sizeText)`, `warnings` a list of lines. Cancel is the default |
+| `window.askName(title, oldName, isFolder, yesText)` | the name dialog. The new name, or `None` after Cancel. `oldName` is empty for a new folder |
+| `window.askFolder(title, node)` | the folder dialog. The tree node of the chosen folder, or `None` after Cancel |
+| `window.applyTheme(isDark)` | changes the whole window at once and calls `refresh()`. It does not save the choice |
 | `window.undoLast()` | takes back the newest action in the background, and shows its problems |
 | `startDelete(window, node)` | in `ui/deleteFlow.py`: checks the links, asks, makes room and deletes |
+| `checkLinks(window, node, whenChecked)` | in `ui/deleteFlow.py`: finds in the background which files need `node`, then calls `whenChecked(isNeeded, lines)` |
+| `startRename(window, node)`, `startMove(window, node)`, `startNewFolder(window, folder)` | in `ui/changeFlow.py`: ask, check the links, ask again if needed, and do it |
 | `makeRoom(window, count, whenReady)` | in `ui/deleteFlow.py`: calls `whenReady()` when `count` new items fit in the bin. Asks before it deletes the oldest ones forever |
 | `window.openNode(node)` | opens a file with the system program and puts it in the recent panel |
-| `window.startUp()` | `main.py` calls it once: `loadBin` and `loadHistory`, shows their messages, and calls `refresh()` so that Undo knows the last session |
+| `window.startUp()` | `main.py` calls it once: the saved theme, `loadBin` and `loadHistory`, shows their messages, and calls `refresh()` so that Undo knows the last session |
 
 `spacePage.selectedNode()` gives the selected node of the biggest-files table or the duplicates list. Only one of the two lists has a selection at a time.
 
-Both pages have a row called `extraLayout`: under the table on the explorer page, under the lists on the space page. Now it holds the `selectionBar`. More buttons can be added with `extraLayout.addWidget(button)`.
+`binPage.selectedItem()` gives the selected `BinItem`, or `None`.
+
+The explorer page and the space page have a row called `extraLayout`: under the table on the explorer page, under the lists on the space page. It holds the `selectionBar`, and on the explorer page also New folder, Rename and Move. More buttons can be added with `extraLayout.addWidget(button)`.
 
 `SelectionBar` shows what is selected, for example `helper.py selected`, with the size, and has the red button `bar.button`. `bar.showNode(node)` fills it. With `None` it says "Select a file or folder", and the button is disabled.
 
 `refresh()` clears the selection, so `selectedNode()` gives `None` until the user selects something again. Without this, another file would be selected in the same row after a delete.
 
-`refresh()` also runs before `startUp()`. So it asks for the history only if `state.history.loaded` is `True`. Loading it there would lose the messages for the user.
+`refresh()` also runs before `startUp()`. So it asks for the history only if `state.history.loaded` is `True`, and for the bin only if `state.bin.loaded` is `True`. Loading them there would lose the messages for the user.
 
 ## Adding a page
 ```python
-# ui/binPage.py
+# ui/myPage.py
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
-class BinPage(QWidget):
+class MyPage(QWidget):
     def __init__(self, window):
         super().__init__()
         self.window = window
@@ -69,14 +79,16 @@ class BinPage(QWidget):
 
     def refresh(self):
         # fill everything again from window.state
-        self.label.setText(str(self.window.state.bin.size) + " items in the bin")
+        self.label.setText(str(self.window.state.nameIndex.size) + " files and folders")
 ```
-Then in `MainWindow.__init__`: `self.addPage("Bin", BinPage(self))`.
+Then in `MainWindow.__init__`: `self.addPage("My page", MyPage(self))`.
 
 Do not keep nodes from an earlier scan. `refresh()` must fill every table again.
 
 ## The look
-The style follows LionOrganizer (the reference project): a warm light background with one strong accent, rounded cards, a yellow "can be freed" box, and one fixed colour for each kind of file. Pages should use `makeCard()`, `StatCard` and the object names in `ui/theme.py` (`pageTitle`, `cardTitle`, `muted`, `quiet` for a quiet button, `danger` for the red button, `dangerQuiet` for a red text with a thin red border) so they match. Colours are in `window.colors`. `danger` is the red, and `dangerSoft` the soft red behind warnings and the selection bar.
+The style follows LionOrganizer (the reference project): a warm light background with one strong accent, rounded cards, a yellow "can be freed" box, and one fixed colour for each kind of file. Pages should use `makeCard()`, `StatCard` and the object names in `ui/theme.py` (`pageTitle`, `cardTitle`, `muted`, `quiet` for a quiet button, `danger` for the red button, `dangerQuiet` for a red text with a thin red border) so they match. Colours are in `window.colors`. Do not keep this object: the theme button makes a new one. Read `window.colors` each time, like `ShareBarDelegate` does. `danger` is the red, `dangerSoft` the soft red behind warnings and the selection bar, and `dangerText` the text on the red button (dark in the dark theme, because white is hard to read there).
+
+The tables on the explorer page and the bin page have a smallest width, so all columns fit in the smallest window (about 1110 pixels wide).
 
 ## Which button calls what
 | Button | Calls |
@@ -84,6 +96,12 @@ The style follows LionOrganizer (the reference project): a warm light background
 | Choose folder | `QFileDialog`, then `state.scan(path)` in the background |
 | Rescan | `state.rescan()` in the background (not `explorer.rescan()`, which leaves the search indexes old) |
 | Undo | `undo(state)` in the background; enabled when `canUndo(state)`. The tooltip shows the label of the first group of `viewHistory(state)` |
+| Dark theme / Light theme | `applyTheme`, then `saveData("settings.json", ...)` in the background. The text says what a click does |
+| New folder | `startNewFolder(window, explorer.current)`; disabled without an open folder and during a search |
+| Rename, Move | `startRename` and `startMove` with the selected node; disabled if nothing is selected |
+| Restore | `restoreFile(state, binId)` in the background |
+| Empty bin | `askUser`, then `emptyBin(state)` in the background |
+| Undo last action | `undoLast()`, the same as Undo in the toolbar |
 | Move to bin | `startDelete(window, page.selectedNode())` |
 | Back, Forward | `explorer.goBack()`, `explorer.goForward()`; disabled when `canGoBack` or `canGoForward` is `False` |
 | double click a folder | `explorer.openFolder(name)` |

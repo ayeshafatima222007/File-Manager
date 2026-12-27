@@ -5,7 +5,8 @@
 from features.dependencyCheck import findAffectedFiles, formatWarning
 from features.explorer import formatSize
 from features.fileActions import checkNode, deleteFile
-from features.safeDelete import itemsToRemoveFor, parentPath, removeOldest
+from features.safeDelete import itemsToRemoveFor, removeOldest
+from ui.display import placeText
 
 
 def startDelete(window, node):
@@ -13,6 +14,17 @@ def startDelete(window, node):
     if node is None:
         window.showError("Select a file or folder first.")
         return
+
+    def checked(isNeeded, lines):
+        if askToDelete(window, node, isNeeded, lines):
+            makeRoom(window, 1, lambda: deleteNow(window, node))
+
+    checkLinks(window, node, checked)
+
+
+def checkLinks(window, node, whenChecked):
+    # Look in the background which files need node, then call whenChecked(isNeeded, lines).
+    # Rename and Move use it too (ui/changeFlow.py)
     state = window.state
 
     def check():
@@ -20,12 +32,18 @@ def startDelete(window, node):
         isNeeded = len(findAffectedFiles(state, node)) > 0
         return isNeeded, formatWarning(state, node)
 
-    def checked(result):
-        isNeeded, lines = result
-        if askToDelete(window, node, isNeeded, lines):
-            makeRoom(window, 1, lambda: deleteNow(window, node))
+    window.runInBackground("Checking which files need " + node.name + " ...", check,
+                           lambda result: whenChecked(result[0], result[1]))
 
-    window.runInBackground("Checking which files need " + node.name + " ...", check, checked)
+
+def warningLines(node, isNeeded, lines):
+    # The lines of formatWarning with a heading above them
+    warnings = list(lines)
+    if isNeeded and node.isFolder:
+        warnings.insert(0, "Other files need something in this folder and may stop working:")
+    elif isNeeded:
+        warnings.insert(0, "Other files need this one and may stop working:")
+    return warnings
 
 
 def askToDelete(window, node, isNeeded, lines):
@@ -34,11 +52,7 @@ def askToDelete(window, node, isNeeded, lines):
     if node.isFolder:
         message = "The folder goes to the bin with everything in it, and Undo brings it back. " \
                   "The space is free only after the bin is emptied."
-    warnings = list(lines)
-    if isNeeded and node.isFolder:
-        warnings.insert(0, "Other files need something in this folder and may stop working:")
-    elif isNeeded:
-        warnings.insert(0, "Other files need this one and may stop working:")
+    warnings = warningLines(node, isNeeded, lines)
     yesText = "Move to bin" if len(warnings) == 0 else "Move to bin anyway"
     items = [(node.name, node.parent.path(), formatSize(node.size))]
     return window.askUser("Delete " + node.name, message, items, warnings, yesText)
@@ -64,8 +78,7 @@ def makeRoom(window, count, whenReady):
         return
     items = []
     for item in oldest:
-        place = "place not known" if item.originalPath == "" else parentPath(item.originalPath)
-        items.append((item.name, place, formatSize(item.size)))
+        items.append((item.name, placeText(item), formatSize(item.size)))
     howMany = "1 item" if len(oldest) == 1 else str(len(oldest)) + " items"
     message = "The bin is full. To make room, the oldest items in it are deleted forever. " \
               "Undo cannot bring them back."
