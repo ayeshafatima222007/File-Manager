@@ -72,6 +72,16 @@ class Explorer:
         self.current = child
         return True
 
+    def goTo(self, folder):
+        # Open any folder of the tree, not only one inside the current one. Back returns.
+        # False if it is not a folder of this tree, or already open. O(depth)
+        if folder is self.current or not folder.isFolder or not isInside(folder, self.root):
+            return False
+        self.back.push(self.current)
+        self.forward.clear()
+        self.current = folder
+        return True
+
     def goBack(self):
         if self.back.isEmpty():
             return False

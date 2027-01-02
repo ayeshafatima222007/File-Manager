@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel
 
 from algorithms.treeTraversal import collectFiles, countNodes
 from features.explorer import formatSize
+from features.spaceOverview import filesOfKind
 from features.search import searchByPrefix, searchByPrefixAndType, searchByType
 from ui.changeFlow import startMove, startNewFolder, startRename
 from ui.deleteFlow import startDelete
@@ -22,6 +23,8 @@ class ExplorerPage(QWidget):
         super().__init__()
         self.window = window
         self.nodes = []                              # the node of every table row
+        self.kind = ""                               # a type like "Videos", chosen on the Overview page
+        self.kindFolder = None                       # the folder it was chosen in
         self.pathLabel = QLabel("Choose a folder to start.")
         self.pathLabel.setObjectName("pageTitle")
         self.pathLabel.setWordWrap(True)
@@ -35,6 +38,9 @@ class ExplorerPage(QWidget):
         self.typeBox.setPlaceholderText("Type, like pdf")
         self.typeBox.setClearButtonEnabled(True)
         self.typeBox.setMaximumWidth(170)
+        self.kindButton = QPushButton("")            # ends the list of one type
+        self.kindButton.setObjectName("choice")
+        self.kindButton.hide()
         self.skippedLabel = QLabel("")
         self.skippedLabel.setObjectName("muted")
         self.skippedButton = QPushButton("Show")
@@ -48,8 +54,9 @@ class ExplorerPage(QWidget):
         self.moveButton = self.addQuietButton("Move", self.moveClicked)
         self.extraLayout.addWidget(self.selectionBar, 1)
         self.buildLayout()
-        self.searchBox.textChanged.connect(lambda text: self.refresh())
-        self.typeBox.textChanged.connect(lambda text: self.refresh())
+        self.searchBox.textChanged.connect(lambda text: self.showKind(""))
+        self.typeBox.textChanged.connect(lambda text: self.showKind(""))
+        self.kindButton.clicked.connect(lambda checked=False: self.showKind(""))
         self.table.itemSelectionChanged.connect(self.showSelection)
         self.selectionBar.button.clicked.connect(self.removeClicked)
         self.table.cellDoubleClicked.connect(self.rowOpened)
@@ -98,6 +105,7 @@ class ExplorerPage(QWidget):
         searchRow = QHBoxLayout()
         searchRow.addWidget(self.searchBox, 1)
         searchRow.addWidget(self.typeBox)
+        searchRow.addWidget(self.kindButton)
         inside.addLayout(searchRow)
         inside.addWidget(self.table)
         inside.addLayout(self.extraLayout)
@@ -118,17 +126,47 @@ class ExplorerPage(QWidget):
     def isSearching(self):
         return self.searchText() != "" or self.typeFilter() != ""
 
+    def showKind(self, kind):
+        # List all files of one type below the open folder. An empty text ends it
+        if kind != "":
+            self.leaveLists()
+        self.kind = kind
+        self.kindFolder = self.window.state.explorer.current
+        self.refresh()
+
+    def leaveLists(self):
+        # End a search and a list of one type, without filling the table
+        self.kind = ""
+        for box in [self.searchBox, self.typeBox]:
+            box.blockSignals(True)
+            box.clear()
+            box.blockSignals(False)
+
     def refresh(self):
         # Fill everything again from the state. Old nodes are never kept
         state = self.window.state
         explorer = state.explorer
         if explorer.root is None:
             self.pathLabel.setText("Choose a folder to start.")
+            self.kindButton.hide()
             self.setStats("-", "-", "-")
             self.fillTable([], False, 1)
             self.showSkippedCount(0)
             return
-        if self.isSearching():
+        if self.kindFolder is not explorer.current:
+            self.kind = ""                           # another folder is open now
+        self.kindButton.setVisible(self.kind != "")
+        self.kindButton.setText(self.kind + "  ×")
+        self.kindButton.setToolTip("Show the folder again")
+        if self.kind != "":
+            nodes = filesOfKind(explorer.current, self.kind)
+            self.pathLabel.setText(self.kind + " in " + explorer.current.path())
+            total = 0
+            for node in nodes:
+                total += node.size
+            self.setStats(formatSize(total), str(len(nodes)), "-")
+            self.fillTable(nodes, True, biggestSize(nodes))
+        elif self.isSearching():
             nodes = self.findNodes()
             self.pathLabel.setText("Search results")
             self.setStats(str(len(nodes)) + " found", "-", "-")

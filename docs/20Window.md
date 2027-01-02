@@ -3,7 +3,10 @@
 Start it from the project folder: `python main.py`.
 
 ## How it is built
-- `ui/mainWindow.py`: `MainWindow`, the toolbar, the sidebar with the pages, the recent panel at the side, and the worker thread.
+- `ui/mainWindow.py`: `MainWindow`, the toolbar, the tabs with the pages, the status bar with the total size, and the worker thread.
+- `ui/sidePanel.py`: the left side. `PageStrip` has one picture button for each page, and `FolderTree` shows all folders with their sizes. Below it are the recent files.
+- `ui/overviewPage.py`: the first page: space used, space that can be freed, types of files, and subfolders. See "The Overview page" below.
+- `ui/spaceCharts.py`: its drawings: `PetalChart`, `FolderBlocks` and `TickStrip`.
 - `ui/explorerPage.py`: Feature 1 (folder table) and Feature 2 (search box and type filter).
 - `ui/spacePage.py`: Feature 3 (biggest files and duplicates).
 - `ui/advisorPage.py`: Feature 8, the suggestions of the Cleanup Advisor and moving the ticked files to the bin. See `24AdvisorPage.md`.
@@ -28,7 +31,7 @@ The window is thin. It shows data and calls the functions in `features/`. It doe
 A scan or a duplicate search can take seconds. In the main thread the window would freeze and Windows would call it "not responding". So `runInBackground` runs the work in a `QThread`.
 
 Rules:
-- One job at a time, because `AppState` has no lock. The toolbar, all pages and the recent panel are disabled while a job runs.
+- One job at a time, because `AppState` has no lock. The toolbar, the left side, all pages and the recent panel are disabled while a job runs.
 - The work function must never touch a widget. Only the main thread may.
 - The result comes back through a signal, and `whenDone(result)` runs in the main thread.
 - An error in the work is shown with `showError`, and the window is usable again. `whenDone` is not called. `refresh()` runs before the error is shown, because the job may have changed some files before it failed.
@@ -38,8 +41,11 @@ Rules:
 | Name | What it does |
 |---|---|
 | `window.state` | the shared `AppState` |
-| `window.addPage(title, page)` | adds an entry to the sidebar. A page is a `QWidget` made with `Page(window)`; it may have `refresh()` |
+| `window.addPage(title, page)` | adds a tab and a picture button. Its picture is in `pictures` in `ui/sidePanel.py`; without one the button shows the first letter. A page is a `QWidget` made with `Page(window)`; it may have `refresh()` |
 | `window.refresh()` | call after anything changed. Updates the buttons, the recent panel and every page |
+| `window.showPage(page)` | brings a page to the front |
+| `window.goToFolder(node)` | opens any folder of the tree. Opens the Explorer if the present page does not show the open folder |
+| `explorerPage.showKind(kind)` | lists all files of one type, like "Videos", below the open folder. An empty text ends it |
 | `window.selectedNode()` | the node selected on the explorer page, or `None` |
 | `window.runInBackground(text, work, whenDone)` | slow work, see above. Returns `False` if a job is already running |
 | `window.showError(text)` | an error box |
@@ -93,10 +99,24 @@ Then in `MainWindow.__init__`: `self.addPage("My page", MyPage(self))`.
 
 Do not keep nodes from an earlier scan. `refresh()` must fill every table again. A page that keeps nodes between two calls of `refresh()` must check there if they are still in the tree, like `planFits` of the Advisor page and `resultFits` of the Links page do.
 
-## The look
-The style follows LionOrganizer (the reference project): a warm light background with one strong accent, rounded cards, a yellow "can be freed" box, and one fixed colour for each kind of file. Pages should use `makeCard()`, `StatCard` and the object names in `ui/theme.py` (`pageTitle`, `cardTitle`, `muted`, `quiet` for a quiet button, `danger` for the red button, `dangerQuiet` for a red text with a thin red border, `choice` for a button that can stay pressed) so they match. Colours are in `window.colors`. Do not keep this object: the theme button makes a new one. Read `window.colors` each time, like `ShareBarDelegate` does. `danger` is the red, `dangerSoft` the soft red behind warnings and the selection bar, and `dangerText` the text on the red button (dark in the dark theme, because white is hard to read there).
+## The Overview page
+`makeOverview(folder)` in `features/spaceOverview.py` gives all numbers, for the open folder:
+- **Types:** one walk over the files. A hash map goes from the type to its files, and merge sort puts the biggest type first. O(n) for n files, because there are only a few types.
+- **Subfolders:** the size is already in every folder node. Merge sort puts the biggest first: O(c log c) for c subfolders. After 7 rows, the rest is one row called "smaller ones".
+- **Petals:** every type has the same angle, and the area of the petal shows the size. Very small types still get a thin petal, so they can be clicked.
+- **Blocks:** `FolderBlocks.divide` cuts the area again and again along its longer side, by recursion. The area of a block is the size of the folder. A folder below 1% would only be a line or a dot, so it has no block. The table beside the blocks has every row, also the small ones.
+- **Can be freed:** the duplicates of the whole scanned folder, as the page Space and duplicates knows them. Before a search it shows "?".
 
-The tables on the explorer page and all tables from `makeTable` have a smallest width, so all columns fit in the smallest window (about 1110 pixels wide).
+A click on a petal or a table row lists the files of that type on the Explorer page. A click on a block or on its table row opens the folder.
+
+`FolderTree` fills the inside of a folder only when it is opened. The line under a folder is its part of the scanned folder.
+
+With 20,000 files the whole window is filled again in about 0.12 seconds.
+
+## The look
+The layout follows LionOrganizer (the reference project). The colours are our own: a soft violet background with a violet accent, rounded cards, a lime "can be freed" box, and one fixed colour for each kind of file. Pages should use `makeCard()`, `StatCard` and the object names in `ui/theme.py` (`pageTitle`, `cardTitle`, `muted`, `quiet` for a quiet button, `danger` for the red button, `dangerQuiet` for a red text with a thin red border, `choice` for a button that can stay pressed) so they match. Colours are in `window.colors`. Do not keep this object: the theme button makes a new one. Read `window.colors` each time, like `ShareBarDelegate` does. `danger` is the red, `dangerSoft` the soft red behind warnings and the selection bar, and `dangerText` the text on the red button (dark in the dark theme, because white is hard to read there).
+
+The tables on the explorer page and all tables from `makeTable` have a smallest width, so all columns fit in the smallest window (about 1100 pixels wide).
 
 ## Which button calls what
 | Button | Calls |
@@ -119,6 +139,8 @@ The tables on the explorer page and all tables from `makeTable` have a smallest 
 | a row or a box on the Links page | `shownNames` and `formatWarning` for this file. The graph is ready, so no file is read |
 | Compare | `makeNumbers` and `compareSortPerformance` in the background. No folder has to be open |
 | Move to bin | `startDelete(window, page.selectedNode())` |
+| a folder in the tree or a block | `window.goToFolder(node)`, which calls `explorer.goTo(folder)` |
+| a petal or a type in the table | `explorerPage.showKind(kind)`, which calls `filesOfKind` |
 | Back, Forward | `explorer.goBack()`, `explorer.goForward()`; disabled when `canGoBack` or `canGoForward` is `False` |
 | double click a folder | `explorer.openFolder(name)` |
 | double click a file | `openFile(state, node, fileSystem.openInSystem)` |
@@ -131,6 +153,6 @@ The tables on the explorer page and all tables from `makeTable` have a smallest 
 - The plan of the Advisor stays after `refresh()`, but not after a new scan, after the cleanup, or after a change of a suggested file.
 - The links stay after `refresh()`, but not after any change of the files or after a new scan. With 1,500 linked files each `refresh()` takes about 1 second for this page.
 - The preview of auto-organize is gone after every `refresh()`, also after a click on the theme button or after a file was opened. The user presses Show preview again.
-- A folder in the search results opens only if it is inside the folder being shown. Opening one from another place needs a "go to folder" function in `Explorer`, which does not exist.
+- A folder in the search results opens only if it is inside the folder being shown. The tree at the left opens every folder.
 - The type filter is a text box, not a list.
 - After an Undo the list of duplicates is empty until the next search, because a copy can be back that the old search does not know.

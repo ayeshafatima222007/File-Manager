@@ -14,7 +14,7 @@ shareRole = Qt.ItemDataRole.UserRole + 1             # a number from 0 to 1 stor
 
 
 def makeCard(name="card"):
-    # A rounded white box. Pass "callout" for the yellow one
+    # A rounded white box. Pass "callout" for the lime one
     frame = QFrame()
     frame.setObjectName(name)
     return frame
@@ -124,7 +124,7 @@ class ShareBarDelegate(MarkDelegate):
 
 class TickDelegate(QStyledItemDelegate):
     # The style sheet draws the box: empty, or filled with the accent colour. A style sheet has no
-    # tick without a picture file, so the white tick is drawn here
+    # tick without a picture file, so the tick is drawn here
     def paint(self, painter, option, index):
         super().paint(painter, option, index)
         if index.data(Qt.ItemDataRole.CheckStateRole) != Qt.CheckState.Checked.value:
@@ -139,7 +139,7 @@ class TickDelegate(QStyledItemDelegate):
             points.append(QPointF(box.left() + x * box.width(), box.top() + y * box.height()))
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor("#ffffff"), 2))
+        painter.setPen(QPen(QColor(table.window().colors.accentText), 2))
         painter.drawPolyline(points)
         painter.restore()
 

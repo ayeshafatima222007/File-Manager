@@ -11,17 +11,17 @@ from features.safeDelete import parentPath
 # One colour for each kind of file, the same in every view: (name, light, dark).
 # The colour follows the kind and never the position.
 kindColors = [
-    ("Images", "#d1105a", "#d92b68"),
-    ("Videos", "#e89c00", "#c98500"),
-    ("Music", "#ee7fb0", "#d55181"),
-    ("Documents", "#6b3fa0", "#9078e0"),
-    ("Archives", "#e8613c", "#d95926"),
-    ("Programs", "#0a8bb5", "#1a91ba"),
-    ("Code", "#4f8a2b", "#3f8f2a"),
-    ("Other", "#a8a29a", "#a39c9e"),
+    ("Images", "#f2a33a", "#e09a35"),
+    ("Videos", "#5b3fd6", "#8f78ff"),
+    ("Music", "#b794f0", "#c9aef5"),
+    ("Documents", "#58a84b", "#5aa84e"),
+    ("Archives", "#e0559a", "#e0609f"),
+    ("Programs", "#2fa8c9", "#35a6c6"),
+    ("Code", "#1f7a6d", "#2f9383"),
+    ("Other", "#8f8aa8", "#8f8aa8"),
 ]
 folderKind = "Folder"
-folderColor = ("#8a8178", "#8f867c")
+folderColor = ("#837c9c", "#8f88a8")
 
 typeRules = makeRules()                              # extension -> kind, built once
 

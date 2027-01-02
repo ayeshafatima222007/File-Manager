@@ -72,7 +72,7 @@ class AdvisorPage(QWidget):
         title.setObjectName("pageTitle")
         layout.addWidget(title)
 
-        callout = makeCard("callout")                # the yellow box
+        callout = makeCard("callout")                # the lime box
         inside = QVBoxLayout(callout)
         inside.setContentsMargins(20, 10, 20, 8)
         inside.setSpacing(4)

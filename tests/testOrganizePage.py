@@ -508,5 +508,5 @@ def testThePagesDoNotMakeTheWindowHigher(window, app, mixed):
     highest = window.binPage.minimumSizeHint().height()
     assert window.organizePage.minimumSizeHint().height() <= highest
     assert [window.nav.item(row).text() for row in range(window.nav.count())] == [
-        "Explorer", "Space and duplicates", "Cleanup Advisor", "Links", "Organize", "Sort comparison",
+        "Overview", "Explorer", "Space and duplicates", "Cleanup Advisor", "Links", "Organize", "Sort comparison",
         "Bin and history"]

@@ -179,7 +179,7 @@ class LinksPicture(QWidget):
         colors = self.window.colors
         fill, line, text = colors.subtle, colors.lineStrong, colors.text
         if box.side == "middle":
-            fill, line, text = colors.accent, colors.accent, "#ffffff"
+            fill, line, text = colors.accent, colors.accent, colors.accentText
         elif box.isBoth:
             fill, line, text = colors.dangerSoft, colors.danger, colors.danger
         elif box.node is None:

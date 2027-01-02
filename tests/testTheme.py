@@ -207,3 +207,14 @@ def testTheTextOnTheRedButtonIsEasyToRead(isDark, text):
     assert colors.dangerText == text
     values = sorted([brightness(colors.dangerText), brightness(colors.danger)])
     assert (values[1] + 0.05) / (values[0] + 0.05) >= 4.5
+
+
+@pytest.mark.parametrize("isDark", [False, True])
+def testEveryTextColourIsEasyToReadOnItsBackground(isDark):
+    c = Colors(isDark)
+    pairs = [(c.text, c.page), (c.text, c.accentSoft), (c.textSoft, c.side), (c.textMuted, c.card), (c.textMuted, c.page),
+             (c.textMuted, c.side), (c.accent, c.accentSoft), (c.accentText, c.accent), (c.buttonText, c.button),
+             (c.calloutText, c.callout), (c.calloutSoft, c.callout), (c.danger, c.card)]
+    for text, background in pairs:
+        values = sorted([brightness(text), brightness(background)])
+        assert (values[1] + 0.05) / (values[0] + 0.05) >= 4.5, (text, background)

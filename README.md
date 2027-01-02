@@ -6,6 +6,8 @@ A desktop app that reads a folder, shows what wastes space, and helps to clean i
 - **Ayesha Fatima:** stack, linked list, hash map, tree, AVL tree, heap, LRU cache, Features 1 to 4, and the main window with their pages.
 - **Uswa Nawaz:** queue, graph, the six sorts, Features 5 to 8, and their pages.
 
+![Overview of demo_folder](docs/pictures/overview.png)
+
 | Cleanup Advisor | Links |
 |---|---|
 | ![Cleanup Advisor with a target of 100 MB](docs/pictures/advisor.png) | ![Links of helper.py](docs/pictures/links.png) |
@@ -74,7 +76,7 @@ Hash map times are averages.
 ```
 python -m pytest -q
 ```
-Result: **1533 passed, 2 skipped**, in about 5 minutes. The two skipped tests need symbolic links, which Windows did not allow on our account. [tests/testDemo.py](tests/testDemo.py) plays the whole demo with the real buttons.
+Result: **1558 passed, 2 skipped**, in about 5 minutes. The two skipped tests need symbolic links, which Windows did not allow on our account. [tests/testDemo.py](tests/testDemo.py) plays the whole demo with the real buttons.
 
 ## Safety
 - A deleted file goes to our own bin first. The space is free only after **Empty bin**, and that cannot be undone.

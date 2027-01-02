@@ -261,9 +261,17 @@ def testATickedBoxLooksDifferent(window, app, old, isDark):
         setTick(window, allNames[0], isOn)
         app.processEvents()
         image = table.viewport().grab(table.visualItemRect(table.item(0, 0))).toImage()
-        pixels = [image.pixelColor(x, y).name() for x in range(image.width()) for y in range(image.height())]
-        counts.append((pixels.count(colors.accent), pixels.count("#ffffff")))
-    assert counts[0][0] > 100 and counts[0][1] > 5               # a filled box with a white tick
+        filled = [(x, y) for x in range(image.width()) for y in range(image.height())
+                  if image.pixelColor(x, y).name() == colors.accent]
+        tick = 0
+        if len(filled) > 0:                                      # look inside the box, without its round corners
+            left, right = min(x for x, y in filled) + 4, max(x for x, y in filled) - 4
+            top, bottom = min(y for x, y in filled) + 4, max(y for x, y in filled) - 4
+            for x in range(left, right + 1):
+                for y in range(top, bottom + 1):
+                    tick += image.pixelColor(x, y).name() == colors.accentText
+        counts.append((len(filled), tick))
+    assert counts[0][0] > 100 and counts[0][1] > 5               # a filled box with a tick
     assert counts[1] == (0, 0)
 
 

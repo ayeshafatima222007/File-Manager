@@ -28,6 +28,8 @@ For the next Claude Code session. Everything here was checked in the code.
 
 The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsALinkAsALink`: Windows does not allow symbolic links on this account.
 
+**2027-01-02, new look:** the window has tabs, a strip of picture buttons, a tree of all folders, and a new first page called Overview. Added `features/spaceOverview.py`, `ui/overviewPage.py`, `ui/sidePanel.py`, `ui/spaceCharts.py`, and `goTo(folder)` in `Explorer`. Choose folder and Rescan are now at the left. All other pages work as before. See `20Window.md`.
+
 ## Interfaces added
 - `core/queue.py`, class `Queue`: `enqueue(item)`, `dequeue()`, `peek()`, `isEmpty()`, `clear()`, `toList()` (front to back), `size` (attribute), `len(queue)`.
   `dequeue()` and `peek()` raise `IndexError("queue is empty")` when it is empty.

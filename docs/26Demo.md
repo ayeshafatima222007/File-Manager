@@ -7,7 +7,7 @@ The names and numbers here are checked by `tests/testDemo.py`, which plays the s
 2. Run `python tools/makeSampleFolder.py` again. The files and their ages are then fresh.
 3. Run `python main.py`. If there are old items in the bin, open **Bin and history** and press **Empty bin**. Otherwise one Undo too many could bring an old copy back.
 4. Choose the theme with the button at the top right.
-5. Press **Choose folder**, choose `demo_folder`, and wait for the table. Stay on the Explorer page.
+5. Press **Choose folder**, choose `demo_folder`, and wait for the numbers on the Overview page. Then open the **Explorer** page.
 
 ## The steps
 | Step | Click | You see | Say | Proves |

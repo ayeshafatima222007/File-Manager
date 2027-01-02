@@ -11,11 +11,13 @@ from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout, QL
 
 from core.hashMap import HashMap
 from features.fileActions import canUndo, loadHistory, undo, viewHistory
+from features.explorer import formatSize
 from features.recentFiles import getRecentFiles, openFile
 from features.safeDelete import loadBin
 from services import fileSystem
 from services.appState import AppState
 from services.storage import loadData, saveData
+from algorithms.treeTraversal import collectFiles
 from ui.advisorPage import AdvisorPage
 from ui.binPage import BinPage
 from ui.changeDialogs import FolderDialog, NameDialog
@@ -24,10 +26,12 @@ from ui.display import colorOf, dotIcon, kindOf
 from ui.explorerPage import ExplorerPage
 from ui.linksPage import LinksPage
 from ui.organizePage import OrganizePage
+from ui.overviewPage import OverviewPage
+from ui.sidePanel import FolderTree, PageStrip, logoPixmap
 from ui.sortPage import SortPage
 from ui.spacePage import SpacePage
 from ui.theme import Colors, styleSheet
-from ui.widgets import makeCard
+from ui.widgets import ShortLabel, makeCard
 
 settingsFile = "settings.json"
 
@@ -81,6 +85,8 @@ class MainWindow(QMainWindow):
         self.buildStatusBar()
         self.explorerPage = ExplorerPage(self)
         self.spacePage = SpacePage(self)
+        self.overviewPage = OverviewPage(self)
+        self.addPage("Overview", self.overviewPage)
         self.addPage("Explorer", self.explorerPage)
         self.addPage("Space and duplicates", self.spacePage)
         self.advisorPage = AdvisorPage(self)
@@ -100,11 +106,13 @@ class MainWindow(QMainWindow):
         self.toolbar = QToolBar("Main")
         self.toolbar.setMovable(False)
         self.addToolBar(self.toolbar)
-        self.chooseAction = self.addButton("Choose folder", self.chooseFolder)
-        self.toolbar.widgetForAction(self.chooseAction).setObjectName("primary")
+        self.logo = QLabel()
+        self.toolbar.addWidget(self.logo)
+        brand = QLabel("Smart File Manager")
+        brand.setObjectName("brand")
+        self.toolbar.addWidget(brand)
         self.backAction = self.addButton("Back", self.goBack)
         self.forwardAction = self.addButton("Forward", self.goForward)
-        self.rescanAction = self.addButton("Rescan", self.rescan)
         self.undoAction = self.addButton("Undo", self.undoLast)
         space = QWidget()                            # takes all free room, so the next button is at the right end
         space.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -119,56 +127,104 @@ class MainWindow(QMainWindow):
         return action
 
     def buildCentre(self):
-        # left: the sidebar with the pages. middle: the page. right: the recent files
+        # left: a strip with a picture for each page, and the panel with the folders.
+        # right: the tabs, and the page below them
         self.nav = QListWidget()
         self.nav.setObjectName("nav")
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.nav.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.nav.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.nav.setFlow(QListWidget.Flow.LeftToRight)
+        self.nav.setWrapping(False)
+        self.nav.setFixedHeight(37)
         self.stack = QStackedWidget()
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
-        self.sidebar = QWidget()
-        self.sidebar.setObjectName("sidebar")
-        self.sidebar.setFixedWidth(210)
-        side = QVBoxLayout(self.sidebar)
-        side.setContentsMargins(0, 0, 0, 8)
-        side.setSpacing(0)
-        brand = QLabel("Smart File Manager")
-        brand.setObjectName("brand")
-        sub = QLabel("Your files, kept in order")
-        sub.setObjectName("brandSub")
-        side.addWidget(brand)
-        side.addWidget(sub)
-        side.addWidget(self.nav)
-
-        self.recentList = QListWidget()
-        self.recentList.setObjectName("recent")
-        self.recentList.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.recentList.itemDoubleClicked.connect(self.recentClicked)
-        self.recentPanel = makeCard()
-        layout = QVBoxLayout(self.recentPanel)
-        layout.setContentsMargins(14, 12, 14, 12)
-        title = QLabel("RECENT FILES")
-        title.setObjectName("cardTitle")
-        hint = QLabel("Double-click to open again")
-        hint.setObjectName("muted")
-        layout.addWidget(title)
-        layout.addWidget(hint)
-        layout.addWidget(self.recentList)
-        self.recentPanel.setFixedWidth(250)
-
+        self.rail = PageStrip(self)
+        self.nav.currentRowChanged.connect(self.rail.showPage)
+        self.buildSidebar()
         centre = QWidget()
         row = QHBoxLayout(centre)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
+        row.addWidget(self.rail)
         row.addWidget(self.sidebar)
+        right = QVBoxLayout()
+        right.setSpacing(0)
+        right.addWidget(self.nav)
         body = QWidget()
         bodyRow = QHBoxLayout(body)
-        bodyRow.setContentsMargins(16, 16, 16, 16)
-        bodyRow.setSpacing(16)
+        bodyRow.setContentsMargins(14, 10, 14, 10)
         bodyRow.addWidget(self.stack, 1)
-        bodyRow.addWidget(self.recentPanel)
-        row.addWidget(body, 1)
+        right.addWidget(body, 1)
+        row.addLayout(right, 1)
         self.setCentralWidget(centre)
+
+    def buildSidebar(self):
+        self.sidebar = QWidget()
+        self.sidebar.setObjectName("sidebar")
+        self.sidebar.setFixedWidth(248)
+        side = QVBoxLayout(self.sidebar)
+        side.setContentsMargins(0, 0, 0, 6)
+        side.setSpacing(0)
+
+        side.addWidget(self.makeSideTitle("ANALYSIS"))
+        box = QVBoxLayout()
+        box.setContentsMargins(12, 10, 12, 12)
+        box.setSpacing(8)
+        card = makeCard("folderCard")
+        inside = QVBoxLayout(card)
+        inside.setContentsMargins(12, 8, 12, 8)
+        inside.setSpacing(1)
+        self.folderName = ShortLabel()
+        self.folderName.setObjectName("rowName")
+        self.folderPath = ShortLabel()
+        self.folderPath.setObjectName("smallMuted")
+        inside.addWidget(self.folderName)
+        inside.addWidget(self.folderPath)
+        box.addWidget(card)
+        buttons = QHBoxLayout()
+        buttons.setSpacing(6)
+        self.rescanAction = QAction("Rescan", self)
+        self.rescanAction.triggered.connect(lambda checked=False: self.rescan())
+        self.chooseAction = QAction("Choose folder", self)
+        self.chooseAction.setShortcut("Ctrl+O")
+        self.addAction(self.chooseAction)            # the shortcut works in the whole window
+        self.chooseAction.triggered.connect(lambda checked=False: self.chooseFolder())
+        self.rescanButton = self.addSideButton(buttons, self.rescanAction)
+        self.chooseButton = self.addSideButton(buttons, self.chooseAction)
+        box.addLayout(buttons)
+        side.addLayout(box)
+
+        side.addWidget(self.makeSideTitle("FOLDERS"))
+        self.folderTree = FolderTree(self)
+        side.addWidget(self.folderTree, 3)
+
+        self.recentPanel = QWidget()
+        recent = QVBoxLayout(self.recentPanel)
+        recent.setContentsMargins(0, 0, 0, 0)
+        recent.setSpacing(0)
+        title = self.makeSideTitle("RECENT FILES")
+        title.setToolTip("Double-click to open again")
+        recent.addWidget(title)
+        self.recentList = QListWidget()
+        self.recentList.setObjectName("recent")
+        self.recentList.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.recentList.itemDoubleClicked.connect(self.recentClicked)
+        self.recentList.setMinimumHeight(60)
+        recent.addWidget(self.recentList)
+        side.addWidget(self.recentPanel, 2)
+
+    def makeSideTitle(self, text):
+        label = QLabel(text)
+        label.setObjectName("sideTitle")
+        return label
+
+    def addSideButton(self, layout, action):
+        # A normal button that does what the action does, and is disabled together with it
+        button = QPushButton(action.text())
+        button.clicked.connect(lambda checked=False: action.trigger())
+        action.changed.connect(lambda: button.setEnabled(action.isEnabled()))
+        layout.addWidget(button, 1)
+        return button
 
     def buildStatusBar(self):
         self.busyLabel = QLabel("")
@@ -179,6 +235,8 @@ class MainWindow(QMainWindow):
         self.busyBar.hide()
         self.statusBar().addWidget(self.busyLabel)
         self.statusBar().addWidget(self.busyBar)
+        self.summary = QLabel("")
+        self.statusBar().addPermanentWidget(self.summary)
         # a long path can be cut off there, so the tooltip has all of it
         self.statusBar().messageChanged.connect(self.statusBar().setToolTip)
 
@@ -186,9 +244,35 @@ class MainWindow(QMainWindow):
     def addPage(self, title, page):
         self.stack.addWidget(page)
         self.nav.addItem(title)
+        self.rail.addPage(title)
         self.pages.append(page)
         if self.nav.currentRow() < 0:
             self.nav.setCurrentRow(0)
+        self.fitTabs()
+
+    def fitTabs(self):
+        # The window is never narrower than all tabs together
+        width = 0
+        for row in range(self.nav.count()):
+            width += self.nav.sizeHintForIndex(self.nav.indexFromItem(self.nav.item(row))).width()
+        self.nav.setMinimumWidth(width + 2)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.fitTabs()                               # the style sheet gives the tabs their size only now
+
+    def showPage(self, page):
+        self.nav.setCurrentRow(self.stack.indexOf(page))
+
+    def goToFolder(self, folder):
+        # Open a folder from the tree at the left or from the blocks of the Overview
+        if self.isBusy():
+            return
+        self.state.explorer.goTo(folder)
+        if self.stack.currentWidget() not in [self.overviewPage, self.explorerPage, self.organizePage]:
+            self.showPage(self.explorerPage)         # the other pages do not show the open folder
+        self.explorerPage.leaveLists()
+        self.refresh()
 
     def refresh(self):
         # Call after anything changed. Every table is filled again from the state,
@@ -199,9 +283,32 @@ class MainWindow(QMainWindow):
         self.rescanAction.setEnabled(explorer.root is not None)
         self.showUndo()
         self.fillRecent()
+        self.showSide()
         for page in self.pages:
             if hasattr(page, "refresh"):
                 page.refresh()
+        self.overviewPage.showFree()                 # again: only now the duplicates are up to date
+
+    def showSide(self):
+        root = self.state.explorer.root
+        self.logo.setPixmap(logoPixmap(self.colors))
+        self.rail.refresh()
+        self.folderTree.refresh()
+        # the strong button is the one to press first
+        self.chooseButton.setObjectName("" if root is None else "quiet")
+        self.rescanButton.setObjectName("quiet" if root is None else "")
+        for button in [self.chooseButton, self.rescanButton]:
+            button.style().unpolish(button)
+            button.style().polish(button)
+        if root is None:
+            self.folderName.showText("No folder yet")
+            self.folderPath.showText("Choose a folder to start")
+            self.summary.setText("")
+            return
+        path = root.path()
+        self.folderName.showText(path.rstrip("/").split("/")[-1])
+        self.folderPath.showText(path)
+        self.summary.setText(formatSize(root.size) + " in " + str(len(collectFiles(root))) + " files")
 
     def showUndo(self):
         # Before startUp the history is not loaded. canUndo would load it here, and its
@@ -273,6 +380,8 @@ class MainWindow(QMainWindow):
     def setBusy(self, busy, text=""):
         self.toolbar.setEnabled(not busy)
         self.nav.setEnabled(not busy)
+        self.rail.setEnabled(not busy)
+        self.sidebar.setEnabled(not busy)
         self.stack.setEnabled(not busy)
         self.recentPanel.setEnabled(not busy)
         self.busyLabel.setText(text)

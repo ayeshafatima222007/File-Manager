@@ -29,7 +29,7 @@ class SpacePage(QWidget):
         self.countBox.setValue(10)
         self.biggestTable = QTableWidget(0, 4)
         self.buildBiggestTable()
-        self.freeValue = QLabel("-")                 # the big number in the yellow box
+        self.freeValue = QLabel("-")                 # the big number in the lime box
         self.freeValue.setObjectName("bigValue")
         self.findButton = QPushButton("Find duplicates")
         self.totalLabel = QLabel("Press the button to look for duplicate files.")
@@ -79,7 +79,7 @@ class SpacePage(QWidget):
         title.setObjectName("pageTitle")
         layout.addWidget(title)
 
-        callout = makeCard("callout")                # the yellow "can be freed" box
+        callout = makeCard("callout")                # the lime "can be freed" box
         box = QHBoxLayout(callout)
         box.setContentsMargins(20, 14, 20, 14)
         words = QVBoxLayout()
@@ -231,6 +231,7 @@ class SpacePage(QWidget):
         self.groupsRoot = self.window.state.explorer.root
         self.searched = True
         self.refresh()
+        self.window.overviewPage.showFree()
         if len(unreadable) > 0:
             self.window.showLines("Files that could not be read", unreadable)
 
