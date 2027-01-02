@@ -330,11 +330,11 @@ Tick a box only when the "Done when" line is true.
 | Item | Who | Built | Tests pass | Explained back |
 |---|---|---|---|---|
 | Stack | Ayesha | [x] | [x] | [ ] |
-| Doubly linked list | Ayesha | [ ] | [ ] | [ ] |
-| Hash map | Ayesha | [ ] | [ ] | [ ] |
-| Tree + Feature 1 | Ayesha | [ ] | [ ] | [ ] |
-| AVL tree + Feature 2 | Ayesha | [ ] | [ ] | [ ] |
-| Heap + Feature 3 | Ayesha | [ ] | [ ] | [ ] |
+| Doubly linked list | Ayesha | [x] | [x] | [ ] |
+| Hash map | Ayesha | [x] | [x] | [ ] |
+| Tree + Feature 1 | Ayesha | [x] | [x] | [ ] |
+| AVL tree + Feature 2 | Ayesha | [x] | [x] | [ ] |
+| Heap + Feature 3 | Ayesha | [x] | [x] | [ ] |
 | LRU + Feature 4 | Ayesha | [x] | [x] | [ ] |
 | Queue | Uswa | [x] | [x] | [ ] |
 | Feature 5 Safe delete | Uswa | [x] | [x] | [ ] |
