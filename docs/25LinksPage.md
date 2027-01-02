@@ -21,7 +21,8 @@ The backend is `features/dependencyCheck.py`. See `17Graph.md` and `18Dependency
 | uses and used by | graph, lists in both directions | both sides of the picture are one look at a list, not a search through all files |
 | from a path to a file, a row or a loop number | hash map | O(1) on average. A click on a box finds its row without searching the table |
 | the safe order | queue in Kahn's algorithm | it holds the files that no remaining file uses |
-| the loops, and what breaks | queue in BFS | the nearest files come first, and each file enters the queue once, so a loop does not freeze it |
+| the loops | queue in BFS | each file enters the queue once, so a loop does not freeze it |
+| what breaks | min-heap in Dijkstra | the worst damage comes first, and a finished file is not looked at again |
 
 The page uses no stack. Our `depthFirst` has one, but this page does not need it.
 
@@ -80,7 +81,7 @@ Measured with 1,500 Python files on this computer:
 | 3 per file, no loop | 29 ms | about 43 s |
 | 3 per file, one very large loop | 346 ms | about 9 minutes |
 
-The times for all files are worked out from about 50 files. Each file needs its own BFS, so all of them cost O(V * (V + E)). So the page asks only for the selected file.
+The times for all files are worked out from about 50 files. They were measured when this check used BFS. Each file needs its own search, now with Dijkstra, so all of them cost O(V * (V + E) log V). So the page asks only for the selected file.
 
 ## Known limits
 - With 1,500 linked files in one large loop, selecting a file took 0.5 seconds on average and 0.8 at worst, in the main thread.

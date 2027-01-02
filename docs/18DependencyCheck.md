@@ -1,7 +1,7 @@
 # Feature 7: Dependency check (`features/dependencyCheck.py` and `algorithms/linkFinder.py`)
 
 ## In one sentence
-We read the text of code, web pages and notes, store "a uses b" in the graph, and follow "used by" with BFS to warn before a file is deleted that others need.
+We read the text of code, web pages and notes, store "a uses b" in the graph, and follow "used by" with Dijkstra to warn before a file is deleted that others need.
 
 It only reads. It never changes a file, and it never runs the code of one.
 
@@ -36,18 +36,26 @@ app.py ---> main.py ---> helper.py <--- notes.md <--- index.html ---> Videos/int
 - **Safe order:** index.html, app.py, intro.mp4, notes.md, main.py, helper.py. Stuck: the two loop files. This is one of several right orders: which ready file comes first depends on the hash map, so on the full path of the folder. app.py always comes before main.py, and main.py before helper.py.
 
 ## Deleting helper.py
-BFS starts at a point that is not a file. From there, one step leads to every deleted file. So one file and a whole folder work in the same way, and the real number of steps is one less.
+We use Dijkstra, because links do not all do the same damage. The cost of a link depends on the file that has the link. **Lower is worse:**
 
-| Take out | New files found (steps) | Queue after |
+| File with the link | Cost | Why |
 |---|---|---|
-| start | helper.py (0) | helper.py |
-| helper.py | app.py, main.py, notes.md (1) | app.py, main.py, notes.md |
-| app.py | none | main.py, notes.md |
-| main.py | none, app.py is already seen | notes.md |
-| notes.md | index.html (2, through notes.md) | index.html |
-| index.html | none | empty |
+| `.py` | 1 (`codeCost`) | the program may stop working |
+| `.html`, `.htm` | 2 (`pageCost`) | the page loses a picture or a link |
+| `.md` | 5 (`noteCost`) | only a link in a note is dead |
 
-The result is sorted by name and then by steps. Merge sort is stable, so files with equal steps stay sorted by name:
+Dijkstra starts at a point that is not a file. From there, one step that costs nothing leads to every deleted file. So one file and a whole folder work in the same way, and the real number of steps is one less.
+
+| Take from the heap (cost) | New ways found | Heap after |
+|---|---|---|
+| start (0) | helper.py 0 | helper.py 0 |
+| helper.py (0) | app.py 1, main.py 1, notes.md 5 | app.py 1, main.py 1, notes.md 5 |
+| app.py (1) | none | main.py 1, notes.md 5 |
+| main.py (1) | none, app.py is finished | notes.md 5 |
+| notes.md (5) | index.html 5 + 2 = 7 | index.html 7 |
+| index.html (7) | none | empty |
+
+The result is sorted by name and then by cost. Merge sort is stable, so files with equal costs stay sorted by name:
 ```
 app.py uses it
 main.py uses it
@@ -71,7 +79,7 @@ n = files, c = characters to read, V and E = nodes and edges of the graph, k = l
 | `cleanTarget` | plain relative path, or empty | O(length) |
 | `buildGraph` | the graph, with the files sorted by path | O(n log n + c + E) |
 | `extractLinks` | files that this file uses | O(k) |
-| `findAffectedFiles`, `formatWarning` | what breaks. a = files found, d = files deleted | O(V + E + a log a + d log d) |
+| `findAffectedFiles`, `formatWarning` | what breaks, the worst first. a = files found, d = files deleted | O((V + E) log V + a log a + d log d) |
 | `findCycles`, `formatCycles` | the loops | O(V + E) without a loop, O(S * (V + E)) at worst |
 | `safeDeleteOrder` | `(order, stuck)` | O(V + E) |
 | `showLinks`, `usedByText`, `formatLinks` | the direct links | O(k log k) |
@@ -88,10 +96,12 @@ n = files, c = characters to read, V and E = nodes and edges of the graph, k = l
 
 ## Viva questions
 - *Why a graph?* One file can be used by many, and two files can use each other. A tree cannot store that.
-- *Why BFS and not DFS?* BFS finds the nearest files first, so `steps` is the smallest number, and direct users come first in the warning.
+- *Why Dijkstra and not BFS?* BFS finds the nearest files first. We want the worst damage first. A program that breaks two steps away is worse than a note with a dead link one step away.
+- *Can a direct user be shown with a longer way?* No. Every way to a file ends with a link in that file, so the last cost is always the same. The direct way has only that cost.
+- *Is the nearest file always first?* Not any more. `steps` is the number of steps on the cheapest way, and the list is in the order of the costs.
 - *Why "used by" and not "uses"?* If helper.py goes, the files that need it break. What helper.py itself uses does not break.
-- *Why does a loop not freeze it?* BFS marks each file when it is found, so each one enters the queue only once.
-- *How does it work for a folder?* All files inside are deleted together, so BFS starts from all of them at once. They are not in the warning, because they are deleted too. One BFS is enough, not one for each file.
+- *Why does a loop not freeze it?* Dijkstra marks each file as finished when it leaves the heap, and a finished file is never looked at again.
+- *How does it work for a folder?* All files inside are deleted together, so Dijkstra starts from all of them at once. They are not in the warning, because they are deleted too. One search is enough, not one for each file.
 - *Why two hash maps for the paths?* One has the exact path. The other has it in lowercase, and is asked only if the exact one is not there. Both answer in O(1) on average, without searching the tree.
 - *Why is `id(node)` not enough as a key?* Python can give the id of a deleted object to a new one. So the node is kept in the value too, and we check with `is` that it is the same one.
 - *Why do we not import the Python file to see what it uses?* That would run the code of the user, which could do anything. We only read its text.

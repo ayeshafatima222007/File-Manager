@@ -1,7 +1,7 @@
 # Graph (`core/graph.py` and `algorithms/graphAlgorithms.py`)
 
 ## In one sentence
-Files are dots, and an arrow from a to b means "a uses b". The four algorithms follow the arrows to answer questions about the files.
+Files are dots, and an arrow from a to b means "a uses b". The five algorithms follow the arrows to answer questions about the files.
 
 ## The example
 ```
@@ -42,17 +42,18 @@ Two of our hash maps, each from a node to a list:
 
 V is the number of nodes and E the number of edges.
 
-## The four algorithms
+## The five algorithms
 | Algorithm | Structure | Question | Time | Extra space |
 |---|---|---|---|---|
-| `breadthFirst` | queue, hash map | What breaks if I delete X, nearest first? | O(V + E) | O(V) |
+| `breadthFirst` | queue, hash map | What can I reach, in the fewest steps? `findLoops` uses it | O(V + E) | O(V) |
+| `dijkstra` | min-heap, hash map | What breaks if I delete X, the worst first? | O((V + E) log V) | O(V + E) |
 | `depthFirst` | stack, hash map | What can I reach, one way to its end first? | O(V + E) | O(V + E) |
 | `deleteOrder` (Kahn) | queue, hash map | In which order can I delete, so that nothing breaks? | O(V + E) | O(V) |
 | `findLoops` | `deleteOrder`, BFS, hash map | Which files use each other in a loop? | O(V + E) without a loop, O(S * (V + E)) at worst | O(V) |
 
 S is the number of stuck nodes. Hash map steps are O(1) on average.
 
-## BFS: what breaks if I delete helper.py?
+## BFS: who needs helper.py, in how many steps?
 Start at helper.py and follow "used by".
 
 | Take out | New files found | Queue after |
@@ -64,6 +65,28 @@ Start at helper.py and follow "used by".
 | index.html | none | empty |
 
 Result: main.py 1, app.py 1, notes.md 1, index.html 2. `cameFrom` gives the way: index.html came from notes.md, which came from helper.py.
+
+## Dijkstra: what breaks worst if I delete helper.py?
+BFS counts steps, so every link is equally important. Dijkstra adds up costs. In Feature 7 the cost of a link depends on the file that has the link: `.py` 1, `.html` 2, `.md` 5. **Lower is worse.**
+
+A small example: main.py imports helper.py, app.py imports main.py, and notes.md links to helper.py.
+
+| Take from the heap | New ways found | Heap after, cheapest first |
+|---|---|---|
+| helper.py (0) | main.py 0 + 1 = 1, notes.md 0 + 5 = 5 | main.py 1, notes.md 5 |
+| main.py (1) | app.py 1 + 1 = 2 | app.py 2, notes.md 5 |
+| app.py (2) | none | notes.md 5 |
+| notes.md (5) | none | empty |
+
+Result: main.py 1, app.py 2, notes.md 5. BFS gives main.py 1, notes.md 1, app.py 2, so the note would come before the program.
+
+The steps of the algorithm:
+1. Put the start in the min-heap with cost 0.
+2. Take out the cheapest node. Its cost is now final.
+3. For each neighbour: new cost = cost of this node + cost of the link. If that is lower than the best one so far, remember it and push it.
+4. Repeat until the heap is empty.
+
+Our heap cannot change an item inside it. So a cheaper way is pushed as a second item, and the old one is skipped when it comes out, because its node is already finished.
 
 ## DFS from the same start
 | Take from the top | Push (last one first) | Stack after, top first |
@@ -115,6 +138,11 @@ Two loops that share a file come back as one group, because every file in them c
 - *Why store both directions?* "What breaks if I delete X?" needs "used by". With only "uses" we would search all lists, O(V + E), just to find the direct users. The cost is that each edge is stored twice.
 - *Why does BFS use a queue and DFS a stack?* The queue takes the oldest file first, so the near level is finished before the next one. The stack takes the newest file first, so it goes deep.
 - *Why is BFS O(V + E)?* Every node enters the queue at most once, because we mark it when we find it. Its list is read once, and all lists together have E entries.
+- *Why Dijkstra and not BFS for the warning?* BFS finds the fewest steps. We want the worst damage first, and links do not all do the same damage. That needs costs, and BFS cannot use them.
+- *Where do the costs come from?* We chose them: broken code is worse than a broken page, and that is worse than a dead link in a note. Only the order and the distance between them matter, and they can be changed in one place.
+- *Why must a cost not be negative?* A node that leaves the heap is finished. With a negative cost a later way could still be cheaper, and the answer would be wrong. So `dijkstra` raises an error.
+- *Why a min-heap?* We always need the cheapest open node next. The heap gives it in O(log V). Searching a list each time would be O(V).
+- *What if all costs are equal?* Then Dijkstra gives the same answer as BFS. A test checks this.
 - *How do two BFS runs find a loop?* One finds what f can reach, the other finds what can reach f. A file in both has a way from f and a way back to f. Together that is a loop.
 - *How does Kahn show that there is a loop?* It stops while files are left. Each of those is still used by another one that is left. Follow "used by" from file to file: there is always a next one, and the number of files is limited, so one must come again. That is a loop.
 - *Why can stuck hold a file that is not in a loop?* It is used by a loop. The loop never goes away, so the file never becomes ready.

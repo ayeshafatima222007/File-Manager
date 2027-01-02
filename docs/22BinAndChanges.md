@@ -21,7 +21,7 @@ One page shows what is in the bin and what Undo can take back, and the explorer 
 | Restore of any item | hash map and linked list | the map gives the list node of a `binId` in O(1) on average, and the node leaves the middle of the list in O(1) |
 | the history | stack | the newest group is on top. `viewHistory` gives the groups from the top down |
 | the folder dialog | tree | one row for each folder of our tree, made with recursion. O(n) nodes, and the disk is not read. For each folder `isInside` walks up the parents |
-| the warning | graph and BFS | "used by" finds all files that break after a rename or a move. O(V + E) |
+| the warning | graph and Dijkstra | "used by" finds all files that break after a rename or a move, the worst first. O((V + E) log V) |
 
 Saving the bin or the history is O(n) for each action.
 

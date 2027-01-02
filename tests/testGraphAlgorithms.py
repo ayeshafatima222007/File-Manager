@@ -2,7 +2,7 @@ import random
 
 import pytest
 from core.graph import Graph
-from algorithms.graphAlgorithms import breadthFirst, deleteOrder, depthFirst, findLoops
+from algorithms.graphAlgorithms import breadthFirst, deleteOrder, depthFirst, dijkstra, findLoops
 
 
 def makeGraph(edges, nodes=()):
@@ -301,3 +301,70 @@ def testRandomGraphsMatchTheSlowWay():
             withoutLoop += 1
     # the check means something only if both kinds were made
     assert withLoop > 50 and withoutLoop > 50
+
+# ---------------- Dijkstra ----------------
+def cheapest(graph, start, costs):
+    # The slow way (Bellman-Ford): try every edge again until no cost gets lower
+    best = {start: 0}
+    changed = True
+    while changed:
+        changed = False
+        for a in graph.nodes():
+            for b in graph.uses(a):
+                if a in best and best[a] + costs[(a, b)] < best.get(b, float("inf")):
+                    best[b] = best[a] + costs[(a, b)]
+                    changed = True
+    del best[start]
+    return best
+
+
+def testDijkstraTakesTheCheapWayAndNotTheShortOne():
+    costs = {("a", "d"): 10, ("a", "b"): 1, ("b", "c"): 2, ("c", "d"): 3}
+    g = makeGraph(list(costs))
+    result = dijkstra("a", g.uses, lambda a, b: costs[(a, b)])
+    assert [(w.node, w.cost, w.steps, w.cameFrom) for w in result] == [
+        ("b", 1, 1, "a"), ("c", 3, 2, "b"), ("d", 6, 3, "c")]
+    assert [(r.node, r.steps) for r in breadthFirst("a", g.uses)][0] == ("d", 1)      # BFS: fewest steps
+
+
+def testDijkstraAloneAndInALoop():
+    assert dijkstra("a", makeGraph([], ["a"]).uses, lambda a, b: 1) == []
+    g = makeGraph([("a", "b"), ("b", "a")])
+    assert names(dijkstra("a", g.uses, lambda a, b: 0)) == ["b"]
+
+
+def testDijkstraRefusesBadInput():
+    g = makeGraph([("a", "b")])
+    with pytest.raises(ValueError, match="negative"):
+        dijkstra("a", g.uses, lambda a, b: -1)
+    with pytest.raises(ValueError):
+        dijkstra("x", g.uses, lambda a, b: 1)
+
+
+def testDijkstraOnRandomGraphs():
+    rng = random.Random(7)
+    for _ in range(150):
+        nodes = ["n" + str(i) for i in range(rng.randint(1, 9))]
+        edges = [(a, b) for a in nodes for b in nodes if a != b and rng.random() < 0.3]
+        g = makeGraph(edges, nodes)
+        before = snapshot(g)
+        costs = {edge: rng.randint(0, 6) for edge in edges}
+        for start in nodes:
+            result = dijkstra(start, g.uses, lambda a, b: costs[(a, b)])
+            assert {w.node: w.cost for w in result} == cheapest(g, start, costs)
+            assert len(names(result)) == len(set(names(result)))
+            assert [w.cost for w in result] == sorted(w.cost for w in result)
+            # cameFrom is a real way with exactly this cost and number of steps
+            wayTo = {w.node: w for w in result}
+            for w in result:
+                node, cost, steps = w.node, 0, 0
+                while node != start:
+                    cost += costs[(wayTo[node].cameFrom, node)]
+                    steps += 1
+                    node = wayTo[node].cameFrom
+                assert (cost, steps) == (w.cost, w.steps)
+            # with equal costs it is BFS
+            same = dijkstra(start, g.uses, lambda a, b: 1)
+            assert [(w.node, w.steps, w.cameFrom) for w in same] == [
+                (r.node, r.steps, r.cameFrom) for r in breadthFirst(start, g.uses)]
+        assert snapshot(g) == before

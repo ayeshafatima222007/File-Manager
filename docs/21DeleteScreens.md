@@ -18,7 +18,7 @@ Each job starts the next step in its `whenDone`, so there is always only one job
 ## Which data structure does what
 | Part | Structure | Why |
 |---|---|---|
-| the warning | graph and BFS (with our queue) | an arrow a to b means "a uses b". BFS on "used by" finds everything that breaks, nearest first. O(V + E) |
+| the warning | graph and Dijkstra (with our min-heap) | an arrow a to b means "a uses b". Dijkstra on "used by" finds everything that breaks, the worst first. O((V + E) log V) |
 | the oldest item in a full bin | doubly linked list | the oldest is at the head, so it is found and removed in O(1) |
 | one item of the bin by its ID | hash map | Undo has only the ID. The map gives its list node in O(1) on average, and then it leaves the middle of the list in O(1) |
 | Undo | stack | the last action is on top and must be undone first. Push and pop are O(1) |

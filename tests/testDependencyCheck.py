@@ -187,6 +187,30 @@ def testTheSameFileTwiceIsOneLink(tmp_path):
 
 
 # ---------------- what breaks ----------------
+def costs(state, path):
+    return [(a.node.name, a.cost) for a in findAffectedFiles(state, find(state, path))]
+
+
+def testSampleCosts(sample):
+    assert costs(sample, "code/helper.py") == [("app.py", 1), ("main.py", 1), ("notes.md", 5), ("index.html", 7)]
+
+
+def testCodeComesBeforeANoteThatIsNearer(tmp_path):
+    state = opened(tmp_path, {"helper.py": "", "main.py": "import helper", "app.py": "import main",
+                              "notes.md": "[h](helper.py)", "page.htm": "<a href='helper.py'>"})
+    assert costs(state, "helper.py") == [("main.py", 1), ("app.py", 2), ("page.htm", 2), ("notes.md", 5)]
+    assert warning(state, "helper.py") == ["main.py uses it", "app.py needs it through main.py",
+                                           "page.htm uses it", "notes.md uses it"]
+
+
+def testTheWorstWayIsShownAndNotTheShortest(tmp_path):
+    # end.html: 2 steps through the note (5 + 2), or 3 steps through the two pages (2 + 2 + 2)
+    state = opened(tmp_path, {"x.py": "", "note.md": "[x](x.py)", "one.html": "<a href='x.py'>",
+                              "two.html": "<a href='one.html'>", "end.html": "<a href='note.md'><a href='two.html'>"})
+    assert affected(state, "x.py")[-1] == ("end.html", 3, "two.html")
+    assert costs(state, "x.py") == [("one.html", 2), ("two.html", 4), ("note.md", 5), ("end.html", 6)]
+
+
 def testNearestFirstThenByName(tmp_path):
     state = opened(tmp_path, {"x.py": "", "Zed.py": "import x", "b.py": "import x", "A.py": "import b",
                               "c.py": "import A, Zed"})
@@ -240,7 +264,7 @@ def testTheOrderOfTheDiskDoesNotMatter(tmp_path):
 def testSameNamesShowWhereTheyAre(tmp_path):
     state = opened(tmp_path, {"index.html": "<a href='x.md'>", "old/index.html": "<a href='../x.md'>", "x.md": "",
                               "b.md": "[x](x.md)"})
-    assert warning(state, "x.md") == ["b.md uses it", "files/index.html uses it", "files/old/index.html uses it"]
+    assert warning(state, "x.md") == ["files/index.html uses it", "files/old/index.html uses it", "b.md uses it"]
     assert usedByText(state, find(state, "x.md")) == "used by b.md, files/index.html, files/old/index.html"
 
 

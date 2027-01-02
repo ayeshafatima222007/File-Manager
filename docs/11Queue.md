@@ -41,7 +41,7 @@ Dequeue and peek on an empty queue raise an error, so the caller must check `isE
 
 ## Where we use it
 Both are in `algorithms/graphAlgorithms.py`, for Feature 7 (dependency check).
-- **BFS:** the files waiting to be visited, when we ask "what breaks if I delete this?"
+- **BFS:** the files waiting to be visited, when `findLoops` looks for the files of a loop. The question "what breaks if I delete this?" uses Dijkstra with a min-heap instead
 - **Kahn's topological sort:** the files that are ready to be handled next.
 
 ## Viva questions

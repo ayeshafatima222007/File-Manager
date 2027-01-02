@@ -8,7 +8,7 @@
 # This feature only reads. It never changes a file, and it never runs the code of one.
 
 from algorithms.fileNames import extensionOf
-from algorithms.graphAlgorithms import breadthFirst, deleteOrder, findLoops
+from algorithms.graphAlgorithms import deleteOrder, dijkstra, findLoops
 from algorithms.linkFinder import cleanTarget, markdownLinks, pythonImports, webLinks
 from algorithms.mergeSort import mergeSort
 from algorithms.treeTraversal import collectFiles
@@ -19,6 +19,11 @@ from services.fileSystem import readText
 
 # More names than this do not fit in one line of the preview
 mostNames = 3
+
+# How bad it is when a link breaks, by the type of the file that has the link. Lower is worse
+codeCost = 1                             # a program may stop working
+pageCost = 2                             # a web page loses a picture or a link
+noteCost = 5                             # only a link in a note is dead
 
 
 class ReadFile:
@@ -51,8 +56,9 @@ class Links:
 
 class AffectedFile:
     # A file that breaks
-    def __init__(self, node, steps, through):
+    def __init__(self, node, cost, steps, through):
         self.node = node
+        self.cost = cost                 # the lowest cost of a way to it. Lower is worse
         self.steps = steps               # 1 means it uses the deleted file directly
         self.through = through           # the node of the file before it on the way
 
@@ -178,8 +184,18 @@ def affectedNameKey(affected):
     return nameKey(affected.node)
 
 
-def stepsOf(affected):
-    return affected.steps
+def costOfAffected(affected):
+    return affected.cost
+
+
+def costOfLink(node):
+    # The cost of a link that is written in this file. Only these types can have links
+    extension = extensionOf(node.name)
+    if extension == ".py":
+        return codeCost
+    if extension == ".md":
+        return noteCost
+    return pageCost
 
 
 def firstNameKey(nodes):
@@ -198,9 +214,9 @@ def extractLinks(state, node):
 
 
 def findAffectedFiles(state, node):
-    # What breaks if this file or folder is deleted: BFS on "used by".
-    # Returns AffectedFile objects, nearest first, then by name.
-    # O(V + E) for the BFS, O(d log d) to sort the d deleted files, and O(a log a) to sort
+    # What breaks if this file or folder is deleted: Dijkstra on "used by".
+    # Returns AffectedFile objects, the worst (lowest cost) first, then by name.
+    # O((V + E) log V) for Dijkstra, O(d log d) to sort the d deleted files, and O(a log a) to sort
     # the a files it finds
     checkNode(state, node)
     makeReady(state)
@@ -210,8 +226,9 @@ def findAffectedFiles(state, node):
         if graph.hasNode(f.path()):
             deleted.append(f.path())
 
-    # One BFS for all deleted files: it starts at a point that is not a file, and from there
-    # one step leads to each deleted file. So the real number of steps is one less
+    # One search for all deleted files: it starts at a point that is not a file, and from there
+    # one step that costs nothing leads to each deleted file. So the real number of steps is
+    # one less
     start = ""
 
     def nextOf(path):
@@ -219,13 +236,18 @@ def findAffectedFiles(state, node):
             return deleted
         return graph.usedBy(path)
 
+    def costOf(path, user):
+        if path == start:
+            return 0
+        return costOfLink(state.links.nodeOf.get(user))
+
     result = []
-    for reached in breadthFirst(start, nextOf):
-        if reached.steps > 1:            # step 1 are the deleted files themselves
-            result.append(AffectedFile(state.links.nodeOf.get(reached.node), reached.steps - 1,
-                                       state.links.nodeOf.get(reached.cameFrom)))
-    # the second sort is stable, so files with equal steps stay sorted by name
-    return mergeSort(mergeSort(result, affectedNameKey), stepsOf)
+    for way in dijkstra(start, nextOf, costOf):
+        if way.steps > 1:                # step 1 are the deleted files themselves
+            result.append(AffectedFile(state.links.nodeOf.get(way.node), way.cost, way.steps - 1,
+                                       state.links.nodeOf.get(way.cameFrom)))
+    # the second sort is stable, so files with equal costs stay sorted by name
+    return mergeSort(mergeSort(result, affectedNameKey), costOfAffected)
 
 
 def findCycles(state):
@@ -318,7 +340,7 @@ def formatWarning(state, node):
         nodes.append(affected.through)
     shown = shownNames(state, nodes)
     lines = []
-    for affected in affectedFiles:       # the direct ones have 1 step, so they come first
+    for affected in affectedFiles:       # the worst ones come first
         name = shown.get(affected.node.path())
         through = shown.get(affected.through.path())
         if affected.steps > 1:

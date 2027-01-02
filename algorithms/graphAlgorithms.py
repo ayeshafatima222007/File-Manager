@@ -1,10 +1,11 @@
-# Graph algorithms: BFS, DFS, Kahn's topological sort, and finding loops with BFS.
+# Graph algorithms: BFS, Dijkstra, DFS, Kahn's topological sort, and finding loops with BFS.
 # V is the number of nodes, E is the number of edges.
 # All are iterative: a long chain of files would pass Python's recursion limit.
 # uses() and usedBy() copy a list, so each search asks for the list of a node only once.
 # None of them changes the graph.
 
 from core.hashMap import HashMap
+from core.heap import Heap
 from core.queue import Queue
 from core.stack import Stack
 
@@ -34,6 +35,57 @@ def breadthFirst(start, nextOf):
                 reached = Reached(node, current.steps + 1, current.node)
                 result.append(reached)
                 queue.enqueue(reached)
+    return result
+
+
+class Way:
+    # The cheapest way to one node that Dijkstra knows so far
+    def __init__(self, node, cost, steps, cameFrom, number):
+        self.node = node
+        self.cost = cost                 # all edge costs on the way together
+        self.steps = steps               # the number of edges on this way
+        self.cameFrom = cameFrom         # the node before it on the way
+        self.number = number             # 0 for the first way found, then 1, 2, ...
+
+
+def isCheaper(a, b):
+    # The rule of the min-heap. With equal costs the way found first wins, like in a queue
+    if a.cost != b.cost:
+        return a.cost < b.cost
+    return a.number < b.number
+
+
+def dijkstra(start, nextOf, costOf):
+    # Dijkstra: the cheapest way from start to every node that can be reached, cheapest first.
+    # nextOf is graph.uses or graph.usedBy. costOf(a, b) is the cost of the step from a to b.
+    # A cost must not be negative: a node that left the heap is finished and never gets cheaper.
+    # O((V + E) log V) time, O(V + E) extra space
+    result = []
+    finished = HashMap()                 # nodes whose cheapest way is certain
+    best = HashMap()                     # node -> the lowest cost found so far
+    best.put(start, 0)
+    heap = Heap(isCheaper)
+    heap.push(Way(start, 0, 0, None, 0))
+    number = 1
+    while not heap.isEmpty():
+        current = heap.pop()
+        if finished.contains(current.node):
+            continue                     # an old way: a cheaper one came out before
+        finished.put(current.node, True)
+        if current.steps > 0:            # start itself is not in the result
+            result.append(current)
+        for node in nextOf(current.node):
+            if finished.contains(node):
+                continue
+            stepCost = costOf(current.node, node)
+            if stepCost < 0:
+                raise ValueError("a cost must not be negative")
+            cost = current.cost + stepCost
+            if not best.contains(node) or cost < best.get(node):
+                # our heap cannot change an item, so the old way stays in it and is skipped later
+                best.put(node, cost)
+                heap.push(Way(node, cost, current.steps + 1, current.node, number))
+                number += 1
     return result
 
 

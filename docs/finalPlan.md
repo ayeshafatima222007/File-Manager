@@ -38,15 +38,16 @@ Full journey: choose a folder -> look around -> see biggest files and duplicates
 | Hashing | Our own hash map (extensions, duplicates, rules, graph, bin IDs) |
 | Tree, traversal, BST, **AVL** | Folder tree (post-order sizes), file-name index (AVL) |
 | Heap, priority queue, deletion | Biggest files, Cleanup Advisor |
-| Graph, adjacency list, BFS, DFS, topological order | Dependency check |
+| Graph, adjacency list, BFS, DFS, Dijkstra, topological order | Dependency check |
 | Merge, quick, radix, bubble, insertion, selection, bucket sorts | Auto-organize and the sort comparison screen |
-| Prim, Kruskal, Dijkstra, bipartite | **Not used.** They answer no question this project asks |
+| Prim, Kruskal, bipartite | **Not used.** They answer no question this project asks |
 
 Changes from the earlier document:
 - **Trie replaced by an AVL tree** (not studied).
 - **Fuzzy search (edit distance) cut** (not studied, and the slowest idea).
 - **Merge sort is the main sort**, and radix sort handles sizes and dates.
 - **Topological order and finding loops with BFS added** to the dependency check.
+- **Dijkstra added** to the dependency check, because our teacher asked for it. It shows the worst damage first.
 
 ---
 
@@ -67,7 +68,7 @@ Changes from the earlier document:
 | Sort comparison screen | All six timed on the same list | | Bubble, insertion, selection (O(n²)) only appear here for comparison |
 | Bin | Doubly linked list + hash map (acts as a queue with O(1) removal from the middle) | O(1) | |
 | Dependency graph | Adjacency list in both directions (uses / used by), stored with our hash map | O(V + E) space | Matrix O(V²) |
-| What breaks if I delete X | BFS on the "used by" direction | O(V + E) | |
+| What breaks if I delete X, the worst first | Dijkstra on the "used by" direction, with our min-heap | O((V + E) log V) | BFS is faster, O(V + E), but counts only steps |
 | Loops and safe delete order | Topological sort (Kahn) | O(V + E) | |
 | Loop groups | Two BFS runs from a stuck file: along "uses" and along "used by" | O(V + E) without a loop, O(S * (V + E)) at worst, S = files that Kahn could not order | |
 | Cleanup Advisor | Max-heap + greedy | O(n log n) | Re-sorting after every pick |
@@ -97,7 +98,7 @@ Project-3/
 │   ├── radixSort.py
 │   ├── simpleSorts.py        # bubble, insertion, selection
 │   ├── fileNames.py           # file extension helpers
-│   └── graphAlgorithms.py    # BFS, DFS, topological sort, loops
+│   └── graphAlgorithms.py    # BFS, Dijkstra, DFS, topological sort, loops
 ├── services/                  # the only place os, shutil, json are used
 │   ├── fileSystem.py         # scan, move, rename, delete
 │   ├── fileHash.py           # partial and full SHA-256 (uses hashlib)
@@ -180,7 +181,7 @@ Uswa must be able to use these without changing their insides.
 ### Feature 7: Dependency check (Uswa)
 - **Structures:** graph (adjacency lists, both directions), queue, hash map.
 - **Functions:** `buildGraph()`, `extractLinks(file)`, `findAffectedFiles(file)`, `findCycles()`, `safeDeleteOrder()`, `showLinks(file)`.
-- **How:** read `.py` files for simple same-folder `import` lines, and `.html` and `.md` files for `src`, `href` and link targets. Keep only links that point to files inside the scanned folder. BFS on the "used by" direction lists what would break. Topological sort (Kahn) gives a safe deletion order and detects loops. Two BFS runs, along "uses" and along "used by", list the files in each loop. Draw only the selected file and its direct links. Rebuild links after a move or rename. Use iterative DFS or raise the recursion limit.
+- **How:** read `.py` files for simple same-folder `import` lines, and `.html` and `.md` files for `src`, `href` and link targets. Keep only links that point to files inside the scanned folder. Dijkstra on the "used by" direction lists what would break, the worst first (cost of a link: `.py` 1, `.html` 2, `.md` 5). Topological sort (Kahn) gives a safe deletion order and detects loops. Two BFS runs, along "uses" and along "used by", list the files in each loop. Draw only the selected file and its direct links. Rebuild links after a move or rename. Use iterative DFS or raise the recursion limit.
 - **Limit to know:** works for code, HTML and notes. A folder of photos has no links.
 - **Done when:** the warning lists the right files, a loop is found and does not freeze the app, and files without links delete normally.
 
@@ -282,7 +283,7 @@ Prepare `sample_folder` with a renamed copy of a photo, a few large files, about
 | 1 | Scan and open some folders, Back, Forward | Tree and stacks |
 | 2 | Search `rep`, then filter by `.pdf` | AVL tree and hash map |
 | 3 | Show the biggest files and the renamed copy | Heap and hash map |
-| 4 | Try to delete `helper.py`, read the warning, cancel | Graph and BFS |
+| 4 | Try to delete `helper.py`, read the warning, cancel | Graph and Dijkstra |
 | 5 | Ask the Advisor for space and read the reasons | Max-heap, greedy, graph |
 | 6 | Accept the list and show the bin | Linked list and hash map |
 | 7 | Press Undo | Stack |
@@ -299,12 +300,13 @@ Choose a target that suits your files. If they add up to 80 MB, ask for 50 MB.
 - **Why a min-heap to find the largest files?** The smallest of the k we keep is the next to be thrown out, and the min-heap has it on top. Total O(n log k) and no full sort.
 - **Why merge sort and radix sort?** Merge sort has no bad case. Sizes and dates are whole numbers, so radix sort avoids comparisons and is O(d·n).
 - **Why can't a tree store dependencies?** An item in a tree has one parent. A file can be used by many files, and files can use each other in a loop. Only a graph stores that.
-- **How do you find what breaks?** BFS from the file along the "used by" arrows. O(V + E).
+- **How do you find what breaks?** Dijkstra from the file along the "used by" arrows, so the worst damage comes first. O((V + E) log V).
 - **How do you find a loop?** Kahn's topological sort cannot finish if there is a loop. Two BFS runs from a file that is left, along "uses" and along "used by", list the files in it: they are the ones in both results. O(V + E) without a loop, O(S * (V + E)) at worst, where S is the number of files left.
 - **Does the Advisor always find the best list?** No. Greedy is fast and easy to explain but not guaranteed best, so the user reviews the list.
 - **Why an LRU cache for ten files?** The speed gain is tiny at ten, but the design stays O(1) with thousands.
 - **Is the space free as soon as I delete?** No. The file is in our bin so it can be restored. It is freed when the bin is emptied.
-- **Why not Dijkstra, Prim or Kruskal?** Our links have no distances, and no question in the app needs a minimum spanning tree.
+- **Why Dijkstra and not BFS?** Links do not all do the same damage, so each has a cost. BFS counts only steps.
+- **Why not Prim or Kruskal?** No question in the app needs a minimum spanning tree.
 - **Why does the bin use a linked list and a hash map instead of a plain queue?** A queue only removes from the front. We must restore a file from the middle in O(1), so we keep a hash map from ID to list node.
 
 ---

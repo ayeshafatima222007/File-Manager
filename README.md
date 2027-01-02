@@ -37,7 +37,7 @@ n = files, k = results or files asked for, d = digits, V = files with links, E =
 | 5 | Safe delete and Undo | Bin and history | linked list, hash map, stack | bin and stack O(1), saving the lists O(n) |
 | 6 | Auto-organize | Organize | hash map, merge sort, radix sort | plan by type O(n log n), date sort O(d * n) |
 | | Sort comparison | Sort comparison | all six sorts | from O(d * n) to O(n^2) |
-| 7 | Dependency check | Links, and every delete warning | graph, queue, BFS, Kahn | O(V + E). Loops: O(S * (V + E)) at worst, S = files that Kahn cannot order |
+| 7 | Dependency check | Links, and every delete warning | graph, min-heap, Dijkstra, queue, BFS, Kahn | what breaks O((V + E) log V), safe order O(V + E). Loops: O(S * (V + E)) at worst, S = files that Kahn cannot order |
 | 8 | Cleanup Advisor | Cleanup Advisor | max-heap, greedy, hash map, graph | O(n log n) plus reading files |
 
 Hash map times are averages.
@@ -50,7 +50,7 @@ Hash map times are averages.
 | `core/hashMap.py` | hash map with chaining | finds a value by its key in O(1) on average |
 | `core/tree.py` | tree | folders inside folders |
 | `core/avlTree.py` | AVL tree | names in order, and never slower than O(log n) |
-| `core/heap.py` | min-heap or max-heap | the smallest or the best item is always on top |
+| `core/heap.py` | min-heap or max-heap | the smallest or the best item is always on top. Dijkstra needs it too |
 | `core/lruCache.py` | LRU cache | recent files, the oldest drops out |
 | `core/queue.py` | queue | BFS and Kahn need the first item first |
 | `core/graph.py` | graph with lists in both directions | a file can use many files, and many can use it |
@@ -74,7 +74,7 @@ Hash map times are averages.
 ```
 python -m pytest -q
 ```
-Result: **1526 passed, 2 skipped**, in about 5 minutes. The two skipped tests need symbolic links, which Windows did not allow on our account. [tests/testDemo.py](tests/testDemo.py) plays the whole demo with the real buttons.
+Result: **1533 passed, 2 skipped**, in about 5 minutes. The two skipped tests need symbolic links, which Windows did not allow on our account. [tests/testDemo.py](tests/testDemo.py) plays the whole demo with the real buttons.
 
 ## Safety
 - A deleted file goes to our own bin first. The space is free only after **Empty bin**, and that cannot be undone.

@@ -22,6 +22,8 @@ For the next Claude Code session. Everything here was checked in the code.
 - **Stage 14 (done):** the page for the links: `ui/linksPage.py`, `ui/linksPicture.py`, `docs/25LinksPage.md`. `shortFolder` moved from `ui/advisorPage.py` to `ui/display.py`. Tests: 1498 passed, 2 skipped (43 new, in `tests/testLinksPage.py`). **All pages of the plan exist now.**
 - **Stage 15 (done):** `README.md`, `docs/pictures/`, the demo script `docs/26Demo.md`, `tests/testDemo.py` (the whole demo with the real buttons, and Undo after the app was closed), `tests/testProjectRules.py` (the rules of section 2 of the plan, read with `ast`). Sentences that were out of date were corrected in the notes 11, 13, 15 and 19 and in this file. No code of the app was changed. Tests: 1526 passed, 2 skipped (28 new: 2 in `testDemo`, 26 in `testProjectRules`).
 
+- **Dijkstra (done):** our teacher asked for it. `dijkstra` in `algorithms/graphAlgorithms.py`, used by `findAffectedFiles`, so the warning shows the worst damage first and not the nearest file. Tests: 1533 passed, 2 skipped (7 new: 4 in `testGraphAlgorithms`, 3 in `testDependencyCheck`).
+
 **All stages are done.** The boxes in `docs/finalPlan.md` are ticked by the team.
 
 The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsALinkAsALink`: Windows does not allow symbolic links on this account.
@@ -77,12 +79,12 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - `services/fileSystem.py`: `monthOf(modified)` gives `2026-12` or an empty text. `namesIn(path)` gives the names in a folder, or `[]` if it does not exist.
 - `preciseTime()` in `services/fileSystem.py`: only for measuring how long something takes. It is not a date.
 - `core/graph.py`, class `Graph` (nodes are texts): `addNode(f)`, `addEdge(a, b)` ("a uses b"), `removeNode(f)`, `hasNode(f)`, `nodes()` (hash map order), `uses(f)`, `usedBy(f)` (copies, `ValueError` for an unknown node), `nodeCount`, `edgeCount` (attributes).
-- `algorithms/graphAlgorithms.py`: `breadthFirst(start, nextOf)` gives `Reached` objects (`node`, `steps`, `cameFrom`) without `start`. `depthFirst(start, nextOf)` gives nodes, `start` first. `nextOf` is `graph.uses` or `graph.usedBy`. `deleteOrder(graph)` returns `(order, stuck)`. `findLoops(graph)` returns a list of lists of nodes.
+- `algorithms/graphAlgorithms.py`: `breadthFirst(start, nextOf)` gives `Reached` objects (`node`, `steps`, `cameFrom`) without `start`. `dijkstra(start, nextOf, costOf)` gives `Way` objects (`node`, `cost`, `steps`, `cameFrom`) without `start`, cheapest first, and raises `ValueError` for a negative cost. `depthFirst(start, nextOf)` gives nodes, `start` first. `nextOf` is `graph.uses` or `graph.usedBy`. `deleteOrder(graph)` returns `(order, stuck)`. `findLoops(graph)` returns a list of lists of nodes.
 - `algorithms/linkFinder.py`: `pythonImports(text)`, `webLinks(text)`, `markdownLinks(text)` give raw targets. `cleanTarget(target)` gives a relative path or an empty text.
 - `services/fileSystem.py`: `readText(path)`. `ValueError` above 5 MB, `OSError` if it cannot be opened.
 - `features/dependencyCheck.py` (all take `state` first and build the graph if needed. `ValueError` for a node that is not in the open folder):
   - `formatWarning(state, node)`: lines for the dialog, empty if all is fine. The window calls it before `deleteFile`, which does not check by itself.
-  - `findAffectedFiles(state, node)`: `AffectedFile` objects (`node`, `steps`, `through`). `node` can be a folder.
+  - `findAffectedFiles(state, node)`: `AffectedFile` objects (`node`, `cost`, `steps`, `through`), lowest cost (worst) first. `node` can be a folder.
   - `extractLinks(state, node)`, `findCycles(state)`, `safeDeleteOrder(state)` (`(order, stuck)`): tree nodes.
   - `showLinks(state, node)`: an object with `node`, `uses`, `usedBy`. `usedByText(state, node)`, `formatLinks(state, node)`, `formatCycles(state)`: text.
   - `state.links`: `graph`, `isReady`, `problems` (list of `(path, reason)`). Read them only after one of the functions above, because the hooks only set `isReady` to `False`.
@@ -135,7 +137,8 @@ The skipped tests are `testSymbolicLinkIsNotFollowed` and `testOtherDriveKeepsAL
 - The preview keeps the names on the disk (`namesOnDisk`). Reason: a file that another program added is not in the tree, but it must still stop the run.
 - When the first file of a new folder fails, the folder is removed at once, not at the end. Reason: `createFolder` is then still the newest action, so it can leave the history too.
 - Loops are found with BFS, not with Tarjan. Reason: we did not study Tarjan. `stuck` of `deleteOrder` also holds files that a loop uses, so only `findLoops` tells what is in a loop.
-- For a folder, BFS starts at a point that is not a file and leads to all deleted files. Reason: one BFS is enough, and the steps are the smallest ones.
+- For a folder, Dijkstra starts at a point that is not a file and leads to all deleted files with cost 0. Reason: one search is enough.
+- The cost of a link depends on the file that has the link: `.py` 1, `.html` 2, `.md` 5, lower is worse. Reason: broken code is worse than a dead link in a note. The three numbers are at the top of `features/dependencyCheck.py`.
 - A `<!--` that never ends is not a comment. Reason: a warning too many is better than a missing one.
 - In the Advisor, a file that another program deleted still counts as a user until the next scan. Reason: it may only have been renamed, and only a scan can tell.
 
